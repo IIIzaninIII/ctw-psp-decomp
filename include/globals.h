@@ -357,6 +357,7 @@ typedef struct {
 extern G_08C1F980 D_08C1F980;
 
 extern u8 D_08C1F9C8[];
+extern u8 D_08C1F9E0[];
 extern u8 D_08C1FA68[];
 extern Pair D_08C1FCA0;
 extern Pair D_08C1FCA8;

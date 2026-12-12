@@ -269,6 +269,63 @@ def f_dtor_derived(o, nome):
             f"{C}::~{C}() {{\n}}\n")
 
 
+def f_dtor_derived2(o, nome):
+    vt, vtp, off, base = o.hi_lo(7, 8), o.hi_lo(11, 12), o.n(10, 0), o.n(15)
+    B, P, C = f"C_{base:08X}", f"C_{vtp:08X}", f"C_{vt:08X}"
+    pad = f"    u8 pad[0x{off:X}];\n" if off else ""
+    return ("//cpp\n"
+            f"// Destrutor implícito de uma subclasse em dois níveis (vtable 0x{vt:08X}) sem membros: grava o\n"
+            f"// vptr, roda o destrutor inline da classe intermediária (vtable 0x{vtp:08X}) e o da base\n"
+            f"// ({fn(base)}), depois o \"delete this\" opcional.\n"
+            f"class {B} {{\npublic:\n{pad}    virtual ~{B}();\n}};\n\n"
+            f"class {P} : public {B} {{\npublic:\n    virtual ~{P}() {{}}\n}};\n\n"
+            f"class {C} : public {P} {{\npublic:\n    virtual ~{C}();\n}};\n\n"
+            f"{C}::~{C}() {{\n}}\n")
+
+
+def f_dtor_arr_member(o, nome):
+    vt, off = o.hi_lo(7, 8), o.n(9, 0)
+    aoff, cnt, tam, edtor = o.n(11, -1), o.n(12, -1), o.n(13, -1), o.hi_lo(10, 17)
+    moff, mdtor = o.n(18, -1), o.n(19)
+    vtp, base = o.hi_lo(23, 24), o.n(27)
+    B, P, C = f"C_{base:08X}", f"C_{vtp:08X}", f"C_{vt:08X}"
+    M, E = f"C_{mdtor:08X}", f"C_{edtor:08X}"
+    fim_b = off + 4
+    pad = f"    u8 pad[0x{off:X}];\n" if off else ""
+    return ("//cpp\n"
+            f"// Destrutor implícito de {C} : {P} : base ({fn(base)}). Membros: um objeto em 0x{moff:X}\n"
+            f"// com destrutor fora de linha ({fn(mdtor)}, chamado com flag 2) e um array de {cnt}\n"
+            f"// objetos de 0x{tam:X} bytes em 0x{aoff:X}, destruído pelo helper de arrays do runtime\n"
+            f"// (func_08B15514) com o destrutor deles ({fn(edtor)}). Classes nomeadas pelo destrutor.\n"
+            f"class {M} {{\npublic:\n    u32 f_0;\n    virtual ~{M}();\n}};\n\n"
+            f"class {E} {{\npublic:\n    u32 f_0;\n    virtual ~{E}();\n    u8 pad[0x{tam - 8:X}];\n}};\n\n"
+            f"class {B} {{\npublic:\n{pad}    virtual ~{B}();\n}};\n\n"
+            f"class {P} : public {B} {{\npublic:\n    virtual ~{P}() {{}}\n}};\n\n"
+            f"class {C} : public {P} {{\npublic:\n"
+            f"    u8 pad{fim_b:X}[0x{moff - fim_b:X}];\n    {M} f_{moff:X};\n"
+            f"    u8 pad{moff + 8:X}[0x{aoff - moff - 8:X}];\n    {E} f_{aoff:X}[{cnt}];\n"
+            f"    virtual ~{C}();\n}};\n\n{C}::~{C}() {{\n}}\n")
+
+
+def f_dtor_ref_member(o, nome):
+    vt, off, moff = o.hi_lo(7, 8), o.n(9, 0), o.n(10, -1)
+    vtp, base = o.hi_lo(23, 24), o.n(27)
+    P, C = f"C_{vtp:08X}", f"C_{vt:08X}"
+    if base == 0x08A35EB4:
+        B, decl_b, fim_b = "Task", "", 0x24
+    else:
+        B, fim_b = f"C_{base:08X}", off + 4
+        pad = f"    u8 pad[0x{off:X}];\n" if off else ""
+        decl_b = f"class {B} {{\npublic:\n{pad}    virtual ~{B}();\n}};\n\n"
+    return ("//cpp\n#include \"task.h\"\n\n"
+            f"// Destrutor implícito de {C} : {P} : {B}, com um handle (Ref3, task.h) em 0x{moff:X}.\n"
+            + decl_b +
+            f"class {P} : public {B} {{\npublic:\n    virtual ~{P}() {{}}\n}};\n\n"
+            f"class {C} : public {P} {{\npublic:\n"
+            f"    u8 pad{fim_b:X}[0x{moff - fim_b:X}];\n    Ref3 f_{moff:X};\n"
+            f"    virtual ~{C}();\n}};\n\n{C}::~{C}() {{\n}}\n")
+
+
 def f_set_global_u8_inline(o, nome):
     d, off = o.hi_lo(1, 3), o.n(5, 0)
     G = f"G_{d:08X}"
@@ -405,6 +462,9 @@ FORMAS = {
     "deref_ptr": ("@0883F7DC", f_deref_ptr),
     "dtor_trivial": ("@088623B4", f_dtor_trivial),
     "dtor_derived": ("@08B29C90", f_dtor_derived),
+    "dtor_derived2": ("@08B21530", f_dtor_derived2),
+    "dtor_arr_member": ("@08B291F8", f_dtor_arr_member),
+    "dtor_ref_member": ("@08B29BF4", f_dtor_ref_member),
     "set_global_u8_inline": ("@08A1319C", f_set_global_u8_inline),
     "call_global_a0": ("@088B15A0", f_call_global_a0),
     "s16_out": ("@08AB5FF4", f_s16_out),
@@ -441,7 +501,7 @@ def candidatas(eb):
         por_chave[chave] = k
     out = {k: [] for k in FORMAS}
     for f in scan.scan():
-        if f.addr in feitos or f.cls == "L" or LIBC_INICIO <= f.addr < LIBC_FIM or f.size > 0x80:
+        if f.addr in feitos or f.cls == "L" or LIBC_INICIO <= f.addr < LIBC_FIM or f.size > 0x200:
             continue
         linhas = disasm_lines(eb.read(f.addr, f.size), f.addr)
         chave = " ; ".join(normalizar(t) for _, t in linhas)

@@ -95,6 +95,32 @@ public:
     }
 };
 
+// Reference to a counted object (vtable 0x08B826CC; destructor func_08A101F4). Its destructor is
+// NOT virtual (the vtable's only entry is func_08A10DF8), so subclasses with empty destructors do
+// not reset the vptr: destroying an ObjRefN member gives N null checks, one vptr store, and a call
+// to func_08A101F4 with flag 0. Real layout and destructor body in src/func_08A101F4.cpp.
+class ObjRef {
+public:
+    void* p;
+    virtual void func_08A10DF8();
+    ~ObjRef();
+};
+
+class ObjRef1 : public ObjRef {
+public:
+    ~ObjRef1() {}
+};
+
+class ObjRef2 : public ObjRef1 {
+public:
+    ~ObjRef2() {}
+};
+
+class ObjRef3 : public ObjRef2 {
+public:
+    ~ObjRef3() {}
+};
+
 class Task;
 typedef void (Task::*TaskHandler)();
 

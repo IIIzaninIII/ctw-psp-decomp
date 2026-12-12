@@ -14,8 +14,8 @@ _Updated 2026-12-12 with `tools/progress.py --readme`. Counts game code only (GC
 
 | | Progress | |
 |---|---|---:|
-| **Code bytes** | `▍░░░░░░░░░░░░░░░░░░░░░░░░` **1.86%** | 60,008 of 3,222,044 |
-| **Functions** | `████▉░░░░░░░░░░░░░░░░░░░░` **20.00%** | 2,404 of 12,021 |
+| **Code bytes** | `▌░░░░░░░░░░░░░░░░░░░░░░░░` **2.32%** | 74,592 of 3,222,044 |
+| **Functions** | `█████▏░░░░░░░░░░░░░░░░░░░` **20.99%** | 2,523 of 12,021 |
 
 ### By function class
 
@@ -23,8 +23,8 @@ _Updated 2026-12-12 with `tools/progress.py --readme`. Counts game code only (GC
 |---|---|---|
 | A. Leaves (no stack, calls or FPU) | `███████▌░░░░░░░` 50.4% (1,407/2,789) | `██▍░░░░░░░░░░░░` 16.1% |
 | B. Leaves with FPU/VFPU | `█▋░░░░░░░░░░░░░` 11.4% (8/70) | `░░░░░░░░░░░░░░░` 0.4% |
-| C. Small (≤ 0x80) with calls | `███▍░░░░░░░░░░░` 23.3% (983/4,218) | `██░░░░░░░░░░░░░` 13.7% |
-| D. Medium (≤ 0x200) | `░░░░░░░░░░░░░░░` 0.2% (6/3,479) | `░░░░░░░░░░░░░░░` 0.1% |
+| C. Small (≤ 0x80) with calls | `███▊░░░░░░░░░░░` 25.4% (1,071/4,218) | `██▍░░░░░░░░░░░░` 16.5% |
+| D. Medium (≤ 0x200) | `▏░░░░░░░░░░░░░░` 1.1% (37/3,479) | `▏░░░░░░░░░░░░░░` 0.8% |
 | E. Large (> 0x200) | `░░░░░░░░░░░░░░░` 0.0% (0/1,465) | `░░░░░░░░░░░░░░░` 0.0% |
 
 ### [Roadmap](ROADMAP.md) phases
@@ -33,9 +33,9 @@ _Updated 2026-12-12 with `tools/progress.py --readme`. Counts game code only (GC
 |---|---|
 | 0. Infrastructure (git, function map, progress, C++, shared headers) | ✅ done |
 | 1. Leaves (class A) | 🔄 in progress (50.4% of functions, 16.1% of bytes) |
-| 2. Small functions with calls (classes B and C) | 🔄 in progress (23.1% of functions, 13.0% of bytes) |
+| 2. Small functions with calls (classes B and C) | 🔄 in progress (25.2% of functions, 15.7% of bytes) |
 | 3. Known libraries (TinyXML, GameSpy) | ⏳ not started |
-| 4. Medium and large functions (classes D and E) | 🔄 in progress (0.1% of functions, 0.0% of bytes) |
+| 4. Medium and large functions (classes D and E) | 🔄 in progress (0.7% of functions, 0.3% of bytes) |
 | 5. Overlays (166) | ⏳ not started |
 | 6. Byte-identical EBOOT rebuild | ⏳ not started |
 <!-- progresso:fim -->
@@ -54,6 +54,7 @@ _Updated 2026-12-12 with `tools/progress.py --readme`. Counts game code only (GC
 | `tools/check.py` | compiles with `pspsnc` and compares against the original EBOOT |
 | `tools/progress.py` | matched % in bytes and functions, total and per class; `--readme` updates the section above |
 | `tools/scan.py` | splits `.text` into functions and classifies them (A–E, L); lists candidates |
+| `tools/gendtor.py` | rebuilds implicit destructors (members, arrays, base chain, pool `delete`) from their assembly and keeps those that match; `--vtables` |
 | `tools/globals.py` | moves globals declared in `src/` into `include/globals.h`, merging types; `--check` |
 | `tools/mkstruct.py` | builds a padded struct from `offset:type` fields (e.g. `0xAA8:s32 0xAB2:u16`) |
 | `tools/gentrivial.py` | generates C for 8-byte functions (`jr $ra` + one instruction) |
@@ -171,6 +172,16 @@ the same flags.
 - **Driver defaults**: `-Xc=cp-rtti-exceptions` (C++ without RTTI or exceptions), which matches
   the game; enabling exceptions adds handling code everywhere.
 - Even the order of the operands of `==` can matter (`src/func_08A364B0.cpp`).
+- **Is the destructor virtual?** Check the class's vtable: if the destructor is not in it, it is
+  not virtual, and subclasses with empty destructors do not store their vptr. That is what a
+  member destroyed with "N null checks, one vptr store, call with flag 0" is (`ObjRefN` in
+  `include/task.h`). Destructors are not always in slot 0.
+- **Arrays of objects** are destroyed by the runtime helper `func_08B15514(array, count, size,
+  dtor, 0, 0)`; a class-specific `operator delete` shows up as `func_08938830(&pool, this)`.
+- **Open problem 2**: leaf destructors (no calls) whose `operator delete` pushes onto a free list
+  match except for the first delay slot (`lui` hoisted into it in the game). Even emitting the
+  destructor as a real implicit one in `linkonce.t` (`// SYMBOL:`) does not change it. Best attempt
+  so far: 27 functions of this kind (e.g. `func_08B32000`).
 - **Open problem**: `new Slot(this)` (`include/task.h`) compiles with the result's 0 and every
   live value kept in `$s` registers, while the game keeps them in stack slots across the pool
   call (`src/func_08A36288.cpp` is the smallest case). It blocks every constructor of an `Owned`

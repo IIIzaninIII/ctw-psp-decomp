@@ -148,12 +148,21 @@ Exit criterion: ≥ 90% of class A matched; main structs in `include/`.
     `func_08A36288`) are NONMATCHING because of one register-allocation problem, described in
     the README as an open problem.
 
+11. Batch 7, destructors: the 111 `Task` subclasses only override the destructor (their logic
+    is in the handler tables). New shapes `dtor_derived2`, `dtor_arr_member`, `dtor_ref_member`;
+    found that `ObjRef`'s destructor is not virtual, which solved `func_08B29DD0`; new tool
+    `tools/gendtor.py` rebuilds destructors from their assembly (members, arrays, base chains,
+    pool `operator delete`, non-polymorphic classes) and keeps only what matches: 118 functions.
+    In all, 119 new functions at 100% (2,523).
+
 ## Next steps
 
 - Keep going by class: the vtables give each class's methods (slot 0 = destructor), so work one
   family at a time and move its classes to `include/<class>.h`. Next: the ~70 `Task`
   subclasses' own virtual methods (their vtables are listed by the script in batch 5).
 - Solve the `new Slot(this)` problem (README, open problem): it unblocks every `Owned` class.
+- `gendtor.py` skips ~250 destructors: mostly bodies with real logic (calls other than member
+  and base destructors), and the free-list leaf destructors (README, open problem 2).
 - The only libc is `0x08B10000`–`0x08B14CE4` (SN: `abs`, `rand`, `memset`, `memcpy`…), followed
   by the GCC libraries (class L); mark it as a library rather than decompile it.
 
