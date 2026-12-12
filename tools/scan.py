@@ -20,6 +20,8 @@ Classes:
   C  demais com tamanho <= 0x80
   D  demais com tamanho <= 0x200
   E  demais com tamanho  > 0x200
+  L  biblioteca compilada com GCC (move = addu, li = addiu): o pspsnc não gera esse código,
+     então fica fora da meta. Faixas em BIBLIOTECAS.
 """
 import argparse
 import bisect
@@ -33,7 +35,20 @@ from common import ROOT, Eboot, load_config  # noqa: E402
 from elftools.elf.elffile import ELFFile  # noqa: E402
 
 JR_RA = 0x03E00008
-CLASSES = "ABCDE"
+CLASSES = "ABCDEL"
+CLASSES_META = "ABCDE"   # o que conta para o progresso
+
+# Faixas de código GCC (detectadas pelo "move" codificado como addu em vez de or; o EBOOT
+# tem uma seção gcc_compiled_long32). Início do primeiro e fim do último bloco com 3+ funções.
+BIBLIOTECAS = [
+    (0x08804040, 0x08804950, "GCC: início do .text (startup?)"),
+    (0x08AE9238, 0x08B02150, "GCC: biblioteca desconhecida"),
+    (0x08B14CE4, 0x08B19874, "GCC: dentro da área da libc"),
+]
+
+
+def biblioteca(addr):
+    return any(a <= addr < b for a, b, _ in BIBLIOTECAS)
 Func = namedtuple("Func", "addr size cls calls stack fpu vfpu")
 
 # opcodes (bits 31..26)
@@ -239,6 +254,8 @@ def scan(eb_path=None):
         while i1 > i0 + 1 and words[i1 - 1] == 0 and not desvia(words[i1 - 2]):  # padding no fim
             i1 -= 1
         cls, calls, stack, fpu, vfpu = classify(words[i0:i1])
+        if biblioteca(a):
+            cls = "L"
         funcs.append(Func(a, 4 * (i1 - i0), cls, calls, stack, fpu, vfpu))
     return funcs
 
@@ -255,6 +272,8 @@ def resumo(funcs):
         b = sum(f.size for f in fs)
         print(f"{c:<7}{len(fs):>9}{b:>12,}{100 * b / total:>8.1f}%")
     print(f"{'total':<7}{len(funcs):>9}{total:>12,}")
+    meta = [f for f in funcs if f.cls in CLASSES_META]
+    print(f"{'meta':<7}{len(meta):>9}{sum(f.size for f in meta):>12,}   (sem a classe L)")
     nv = sum(f.vfpu for f in funcs)
     print(f"\n{nv} funções usam VFPU.")
 

@@ -1,6 +1,8 @@
 #!/usr/bin/env python3
 """Progresso do matching: % casado em bytes e em funções, total e por classe (A–E).
 
+A classe L (bibliotecas GCC, ver tools/scan.py) aparece à parte e não entra no total.
+
 Uso:
   tools/progress.py             usa os resultados guardados pelo check.py e recompila só
                                 as funções cujo C (ou include/) mudou desde a última checagem
@@ -76,7 +78,7 @@ def main():
         linhas[cls]["ok_funcs"] += 1
         linhas[cls]["ok_bytes"] += size
 
-    tot = {k: sum(l[k] for l in linhas.values()) for k in ("funcs", "bytes", "ok_funcs", "ok_bytes")}
+    tot = {k: sum(linhas[c][k] for c in scan.CLASSES_META) for k in ("funcs", "bytes", "ok_funcs", "ok_bytes")}
 
     if args.json:
         json.dump({"total": tot, "classes": linhas, "desatualizadas": desatualizadas,
@@ -88,12 +90,15 @@ def main():
         return 100 * a / b if b else 0.0
 
     print(f"{'Classe':<7}{'Funções':>16}{'%':>8}{'Bytes':>22}{'%':>8}")
-    for c in scan.CLASSES:
+    for c in scan.CLASSES_META:
         l = linhas[c]
         print(f"{c:<7}{l['ok_funcs']:>6} / {l['funcs']:<6}{pct(l['ok_funcs'], l['funcs']):>7.2f}%"
               f"{l['ok_bytes']:>10,} / {l['bytes']:<10,}{pct(l['ok_bytes'], l['bytes']):>7.3f}%")
     print(f"{'total':<7}{tot['ok_funcs']:>6} / {tot['funcs']:<6}{pct(tot['ok_funcs'], tot['funcs']):>7.2f}%"
           f"{tot['ok_bytes']:>10,} / {tot['bytes']:<10,}{pct(tot['ok_bytes'], tot['bytes']):>7.3f}%")
+    l = linhas["L"]
+    print(f"{'(L)':<7}{l['ok_funcs']:>6} / {l['funcs']:<6}{'':>8}{l['ok_bytes']:>10,} / {l['bytes']:<10,}"
+          "  bibliotecas GCC, fora do total")
     if pendentes:
         print(f"\nEm andamento (em funcs.txt, ainda não casadas): {len(pendentes)}")
     if desatualizadas:
