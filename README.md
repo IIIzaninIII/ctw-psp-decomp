@@ -31,7 +31,7 @@ _Updated 2026-12-12 with `tools/progress.py --readme`. Counts game code only (GC
 
 | Phase | Status |
 |---|---|
-| 0. Infrastructure (git, function map, progress, C++) | 🟡 almost done (shared `include/` only started) |
+| 0. Infrastructure (git, function map, progress, C++, shared headers) | ✅ done |
 | 1. Leaves (class A) | 🔄 in progress (38.1% of functions, 13.6% of bytes) |
 | 2. Small functions with calls (classes B and C) | 🔄 in progress (20.4% of functions, 10.4% of bytes) |
 | 3. Known libraries (TinyXML, GameSpy) | ⏳ not started |
@@ -45,7 +45,7 @@ _Updated 2026-12-12 with `tools/progress.py --readme`. Counts game code only (GC
 | Folder/file | Purpose |
 |---|---|
 | `src/` | C/C++ for each function (`func_ADDRESS.c` or `.cpp`) |
-| `include/` | shared headers: `types.h` (`s8`…`u32`, `f32`), `globals.h` (`.bss` globals), `stats.h` |
+| `include/` | shared headers: `types.h` (`s8`…`u32`, `f32`), `globals.h` (every global, once), `stats.h` |
 | `funcs.txt` | `name address size` list; this is what `check.py` verifies |
 | `funcs_all.txt` | map of every function in `.text` (`address size class`), written by `scan.py --mapa` |
 | `asm/` | target assembly per function (generated from your EBOOT, decomp.me format; not in git) |
@@ -54,6 +54,7 @@ _Updated 2026-12-12 with `tools/progress.py --readme`. Counts game code only (GC
 | `tools/check.py` | compiles with `pspsnc` and compares against the original EBOOT |
 | `tools/progress.py` | matched % in bytes and functions, total and per class; `--readme` updates the section above |
 | `tools/scan.py` | splits `.text` into functions and classifies them (A–E, L); lists candidates |
+| `tools/globals.py` | moves globals declared in `src/` into `include/globals.h`, merging types; `--check` |
 | `tools/mkstruct.py` | builds a padded struct from `offset:type` fields (e.g. `0xAA8:s32 0xAB2:u16`) |
 | `tools/gentrivial.py` | generates C for 8-byte functions (`jr $ra` + one instruction) |
 | `tools/genfamilies.py` | generates C for families of functions with the same shape (wrappers, getters, flags…) |
@@ -121,6 +122,9 @@ function start) it estimates from the first `jr $ra`; a manual size still works:
   `count - 1` from being folded into the offset).
 - A `switch` with sparse cases becomes a tree of `slti`/`beql`, not a jump table.
 - Struct fields come from the assembly (`lhu 0x1c($a0)` = `u16` at offset 0x1C); use `pad[]` for the rest.
+- Globals: use (or add to) `include/globals.h` instead of declaring them in the source. If you
+  do write a local `extern D_XXXXXXXX`, `tools/globals.py` moves it to the header and merges the
+  fields; `tools/globals.py --check` lists sources that still declare their own.
 - A `u16`/`u8` parameter emits `andi $aN, 0xffff`/`0xff` at the start of the function; without that
   `andi` the parameter is 32-bit (even when it is only stored with `sh`/`sb`).
 - A `move` of a parameter right at the start (e.g. `move $a3, $a2`): copy it into a local

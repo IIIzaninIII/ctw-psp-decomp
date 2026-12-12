@@ -1,7 +1,6 @@
 #include "types.h"
+#include "globals.h"
 
-extern u8 D_08C1FFC8[];
-extern u8 D_08B59574[];
 void func_08926028();
 void func_08B14D1C();
 

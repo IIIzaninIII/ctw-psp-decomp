@@ -41,7 +41,7 @@ Counting matched functions is misleading; progress should be measured in bytes.
 
 ## Phases
 
-### Phase 0: infrastructure — 🟡 almost done
+### Phase 0: infrastructure — ✅ done
 
 1. ~~Version control~~: git, `.gitignore` (never `assets/`, the EBOOT, `config.env`, the compiler).
 2. ~~`tools/scan.py`~~: splits `.text` into functions and classifies them by class (A–E, L).
@@ -50,13 +50,18 @@ Counting matched functions is misleading; progress should be measured in bytes.
    boundaries; saved to `funcs_all.txt`.
 5. ~~C++ with `pspsnc`~~: `.cpp` files work; a constructor and virtual-call methods match. ABI
    notes are in the README.
-6. **Shared `include/`** — only started: three headers (`types.h`, `globals.h`, `stats.h`).
-   Of the ~1,940 files in `src/`, only about 100 use a shared header; ~700 declare their own
-   placeholder struct (`S_ADDRESS`). Consolidate them into shared headers as the same structs
-   show up again during Phases 1 and 4, rather than as a separate task.
+6. ~~Shared `include/`~~: every global is declared once, in `include/globals.h` (333
+   addresses; 479 local declarations removed, 58 type conflicts merged: struct fields from all
+   files, `&D_X` where only the address was used). `tools/globals.py` keeps it that way
+   (`--check` reports any local declaration; `genfamilies.py` runs it automatically). Class
+   structs live in their own headers once the class is known (`include/stats.h`).
 
-Exit criterion (met): `progress.py` works, there are commits, and C++ functions match. Item 6
-stays open.
+Exit criterion (met): `progress.py` works, there are commits, and C++ functions match.
+
+**Standing rule for the next phases:** the ~700 placeholder structs `S_ADDRESS` in `src/` are the
+`this` types of single functions; nothing in the binary says yet which functions share a class.
+When a class is identified (shared vtable, constructor, neighboring methods), move its struct to
+`include/<class>.h` and make its functions use it, as was done with `Stats`.
 
 ### Phase 1: leaves (class A), 2,789 functions, 3.4%
 

@@ -1,6 +1,5 @@
 #include "types.h"
-
-extern u32 D_08B5908C;
+#include "globals.h"
 
 u32 func_08912B0C(void) {
     return D_08B5908C;

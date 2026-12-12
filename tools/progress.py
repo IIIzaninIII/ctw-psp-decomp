@@ -81,8 +81,7 @@ def secao_readme(linhas, tot):
                    f" | `{barra(b, 15)}` {br(b, 1)}% |")
     out += ["", "### [Roadmap](ROADMAP.md) phases", "",
             "| Phase | Status |", "|---|---|",
-            "| 0. Infrastructure (git, function map, progress, C++) | 🟡 almost done "
-            "(shared `include/` only started) |",
+            "| 0. Infrastructure (git, function map, progress, C++, shared headers) | ✅ done |",
             f"| 1. Leaves (class A) | {status('A')} |",
             f"| 2. Small functions with calls (classes B and C) | {status('BC')} |",
             "| 3. Known libraries (TinyXML, GameSpy) | ⏳ not started |",

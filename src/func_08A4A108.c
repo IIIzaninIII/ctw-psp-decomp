@@ -1,6 +1,6 @@
 #include "types.h"
+#include "globals.h"
 
-extern u8 D_08C10E78[];
 void func_089DCB6C();
 
 // $a0 (this) é ignorado.

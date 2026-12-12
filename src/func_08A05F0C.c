@@ -1,6 +1,5 @@
 #include "types.h"
-
-extern u8 D_08D549A0[];
+#include "globals.h"
 
 void* func_08A05F0C(void) {
     return D_08D549A0;

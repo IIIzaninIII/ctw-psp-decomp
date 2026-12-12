@@ -13,6 +13,8 @@ Cada forma é uma lista de instruções normalizadas (números viram N, endereç
 inteira, confira algumas com check.py; formas que não casam devem ser corrigidas aqui. Um
 gerador que devolve texto começando com "//cpp" gera um .cpp (ex.: destrutores).
 Nomes de tipos e globais são provisórios (S_<endereço>, D_<endereço>, func_<endereço>).
+Os globais saem declarados no próprio fonte e, no fim, tools/globals.py os move para
+include/globals.h (uma declaração por endereço).
 """
 import argparse
 import os
@@ -469,6 +471,10 @@ def main():
             with open(os.path.join(ROOT, "funcs.txt"), "a", encoding="utf-8") as fl:
                 fl.write(f"{nome} {f.addr:08X} {f.size:X}\n")
     print(" ".join(novos) if args.dry_run else f"{len(novos)} funções geradas: {' '.join(novos)}")
+    if novos and not args.dry_run:
+        # os geradores declaram os globais localmente; isto os move para include/globals.h
+        import subprocess
+        subprocess.run([sys.executable, os.path.join(ROOT, "tools", "globals.py")], check=True)
 
 
 if __name__ == "__main__":

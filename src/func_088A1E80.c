@@ -1,8 +1,8 @@
 #include "types.h"
+#include "globals.h"
 
 typedef struct { u8 pad0[0x4]; void* vtbl; } S_088A1E80;
 
-extern u8 D_08B714D8[];
 void func_088A211C();
 
 // Construtor de classe derivada: chama o da base e grava o ponteiro da vtable.
