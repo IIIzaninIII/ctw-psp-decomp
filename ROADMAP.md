@@ -10,7 +10,7 @@ Retrato em 2026-12-12 e plano por fases. Os números vêm do mapa de funções d
 |---|---|
 | `.text` principal | `0x08804040`–`0x08B34E1C`, 3,35 MB |
 | Funções (mapa refinado, `funcs_all.txt`) | 12.192, das quais 171 de bibliotecas GCC (classe L) |
-| Casadas (100%) | 1.686 (38.424 bytes, 1,19% da meta; `tools/progress.py`) |
+| Casadas (100%) | 1.936 (47.524 bytes, 1,48% da meta; `tools/progress.py`) |
 | Compilador local | `pspsnc` 1.2.7503.0 funcionando via WSL (`check.py`) |
 | Overlays | 166, ainda não mapeadas |
 
@@ -129,8 +129,12 @@ Critério de saída: ≥ 90% da classe A casada; structs principais em `include/
 5. ~~Lote 3~~ (2026-12-12): 964 funções de 19 formas repetidas (wrappers de chamada, getters de
    global, flags de bit, construtores simples...) geradas pelo `tools/genfamilies.py`, todas 100%
    na primeira compilação. `check.py`/`progress.py` compilam em paralelo (32 s para tudo).
-6. Próximo: mais formas no `genfamilies.py` (as com 5–12 funções) e depois funções de tamanho
-   médio por região, onde está a maior parte dos bytes. Evitar `0x08B10000`+: é a libc do SN (`abs`, `rand`, `memset`,
+6. ~~Lote 4~~ (2026-12-12): +23 formas no `genfamilies.py` (construtores derivados com vtable,
+   destrutores triviais em C++, chamadas com 4–5 argumentos constantes, setters u8 inline...),
+   250 funções, todas 100%. A família de 49 cópias de vetor s16 (`func_08849008`) ficou em
+   90%: só duas instruções trocadas; ver o comentário no fonte antes de gerar as outras 48.
+7. Próximo: as formas restantes têm poucas funções cada (ganho pequeno). O grosso dos bytes
+   está nas classes D e E: passar a trabalhar por região/classe C++, função a função. Evitar `0x08B10000`+: é a libc do SN (`abs`, `rand`, `memset`,
    `memcpy`...), que deve ser marcada como biblioteca, não decompilada.
 
 ## Riscos e perguntas em aberto
