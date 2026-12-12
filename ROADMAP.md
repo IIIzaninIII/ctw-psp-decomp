@@ -10,7 +10,7 @@ Retrato em 2026-12-12 e plano por fases. Os números vêm do mapa de funções d
 |---|---|
 | `.text` principal | `0x08804040`–`0x08B34E1C`, 3,35 MB |
 | Funções (mapa refinado, `funcs_all.txt`) | 12.192, das quais 171 de bibliotecas GCC (classe L) |
-| Casadas (100%) | 722 (8.372 bytes, 0,26% da meta; `tools/progress.py`) |
+| Casadas (100%) | 1.686 (38.424 bytes, 1,19% da meta; `tools/progress.py`) |
 | Compilador local | `pspsnc` 1.2.7503.0 funcionando via WSL (`check.py`) |
 | Overlays | 166, ainda não mapeadas |
 
@@ -126,7 +126,11 @@ Critério de saída: ≥ 90% da classe A casada; structs principais em `include/
    (`include/globals.h`) e 593 funções de 8 bytes geradas pelo `tools/gentrivial.py`, todas
    100%. `func_08A35D58` (inserção em lista via base em offset 8) ficou NONMATCHING.
    Achado: bibliotecas GCC no `.text` (classe L, ver README).
-5. Próximo lote de folhas. Evitar `0x08B10000`+: é a libc do SN (`abs`, `rand`, `memset`,
+5. ~~Lote 3~~ (2026-12-12): 964 funções de 19 formas repetidas (wrappers de chamada, getters de
+   global, flags de bit, construtores simples...) geradas pelo `tools/genfamilies.py`, todas 100%
+   na primeira compilação. `check.py`/`progress.py` compilam em paralelo (32 s para tudo).
+6. Próximo: mais formas no `genfamilies.py` (as com 5–12 funções) e depois funções de tamanho
+   médio por região, onde está a maior parte dos bytes. Evitar `0x08B10000`+: é a libc do SN (`abs`, `rand`, `memset`,
    `memcpy`...), que deve ser marcada como biblioteca, não decompilada.
 
 ## Riscos e perguntas em aberto
