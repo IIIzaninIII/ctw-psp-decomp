@@ -31,7 +31,7 @@ _Updated 2026-12-12 with `tools/progress.py --readme`. Counts game code only (GC
 
 | Phase | Status |
 |---|---|
-| 0. Infrastructure (git, function map, progress, C++) | ✅ done |
+| 0. Infrastructure (git, function map, progress, C++) | 🟡 almost done (shared `include/` only started) |
 | 1. Leaves (class A) | 🔄 in progress (38.1% of functions, 13.6% of bytes) |
 | 2. Small functions with calls (classes B and C) | 🔄 in progress (20.4% of functions, 10.4% of bytes) |
 | 3. Known libraries (TinyXML, GameSpy) | ⏳ not started |

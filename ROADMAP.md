@@ -41,7 +41,7 @@ Counting matched functions is misleading; progress should be measured in bytes.
 
 ## Phases
 
-### Phase 0: infrastructure — ✅ done
+### Phase 0: infrastructure — 🟡 almost done
 
 1. ~~Version control~~: git, `.gitignore` (never `assets/`, the EBOOT, `config.env`, the compiler).
 2. ~~`tools/scan.py`~~: splits `.text` into functions and classifies them by class (A–E, L).
@@ -50,7 +50,13 @@ Counting matched functions is misleading; progress should be measured in bytes.
    boundaries; saved to `funcs_all.txt`.
 5. ~~C++ with `pspsnc`~~: `.cpp` files work; a constructor and virtual-call methods match. ABI
    notes are in the README.
-6. ~~Shared `include/`~~: started (`types.h`, `globals.h`, `stats.h`).
+6. **Shared `include/`** — only started: three headers (`types.h`, `globals.h`, `stats.h`).
+   Of the ~1,940 files in `src/`, only about 100 use a shared header; ~700 declare their own
+   placeholder struct (`S_ADDRESS`). Consolidate them into shared headers as the same structs
+   show up again during Phases 1 and 4, rather than as a separate task.
+
+Exit criterion (met): `progress.py` works, there are commits, and C++ functions match. Item 6
+stays open.
 
 ### Phase 1: leaves (class A), 2,789 functions, 3.4%
 
