@@ -6,11 +6,13 @@ Uso:
   tools/scan.py --list A             lista as candidatas da classe A (endereço, tamanho)
   tools/scan.py --list A --max 0x30  só as de até 0x30 bytes
   tools/scan.py --out build/scan.tsv grava a tabela completa (TSV)
+  tools/scan.py --mapa               regrava funcs_all.txt (o mapa versionado)
+  tools/scan.py --bruto              só o corte por jr $ra, sem o refinamento
 
-Corte: a função termina no primeiro 'jr $ra' (+ delay slot) que não fique antes do maior
-alvo de desvio visto até ali (a mesma regra do addfunc.py). É uma aproximação: tail calls
-(j para fora) e jump tables distorcem alguns limites. O nop de alinhamento entre funções
-é pulado.
+Corte bruto: a função termina no primeiro 'jr $ra' (+ delay slot) que não fique antes do
+maior alvo de desvio visto até ali. Depois o scan() refina os limites com alvos de jal,
+vtables, ponteiros em .data/.rodata e jump tables (ver a docstring de scan()). O nop de
+alinhamento entre funções é pulado.
 
 Classes:
   A  folha: sem chamadas, sem pilha, sem FPU/VFPU
@@ -20,6 +22,7 @@ Classes:
   E  demais com tamanho  > 0x200
 """
 import argparse
+import bisect
 import os
 import struct
 import sys
@@ -53,6 +56,13 @@ def branch_target(pc, w):
     return pc + 4 + imm * 4
 
 
+def desvia(w):
+    """Instrução com delay slot (desvio, j/jal, jr/jalr): o nop seguinte faz parte da função."""
+    op = w >> 26
+    return (branch_target(0, w) is not None or op in (2, 3)
+            or (op == 0 and (w & 0x3F) in (0x08, 0x09)))
+
+
 def text_range(eb_path):
     elf = ELFFile(open(eb_path, "rb"))
     s = elf.get_section_by_name(".text")
@@ -83,8 +93,8 @@ def classify(words):
     return cls, calls, stack, fpu, vfpu
 
 
-def scan(eb_path=None):
-    """Lista de Func cobrindo o .text."""
+def scan_bruto(eb_path=None):
+    """Corte só pelo jr $ra (sem refinamento). Lista de Func cobrindo o .text."""
     if eb_path is None:
         eb_path = load_config()["EBOOT"]
     if not os.path.isabs(eb_path):
@@ -117,6 +127,109 @@ def scan(eb_path=None):
     return funcs
 
 
+def _eboot_path(eb_path):
+    if eb_path is None:
+        eb_path = load_config()["EBOOT"]
+    return eb_path if os.path.isabs(eb_path) else os.path.join(ROOT, eb_path)
+
+
+def referencias(eb_path=None):
+    """Endereços do .text referenciados de fora: dict com conjuntos 'jal', 'j', 'vtable',
+    'data' (ponteiros em .data/.sdata) e as tabelas de .rodata (listas de alvos seguidos)."""
+    eb_path = _eboot_path(eb_path)
+    eb = Eboot(eb_path)
+    base, size = text_range(eb_path)
+    fim = base + size
+    words = struct.unpack("<%dI" % (size // 4), eb.read(base, size))
+    jal, j = set(), set()
+    for i, w in enumerate(words):
+        if w >> 26 in (2, 3):
+            t = ((base + 4 * i) & 0xF0000000) | ((w & 0x3FFFFFF) << 2)
+            if base <= t < fim:
+                (jal if w >> 26 == 3 else j).add((base + 4 * i, t) if w >> 26 == 2 else t)
+    elf = ELFFile(open(eb_path, "rb"))
+
+    def ponteiros(nome):
+        sec = elf.get_section_by_name(nome)
+        if sec is None:
+            return []
+        d = sec.data()
+        return [struct.unpack_from("<I", d, o)[0] for o in range(0, len(d) // 4 * 4, 4)]
+
+    def no_text(v):
+        return base <= v < fim and v % 4 == 0
+
+    tabelas, atual = [], []
+    for v in ponteiros(".rodata") + [0]:
+        if no_text(v):
+            atual.append(v)
+        else:
+            if atual:
+                tabelas.append(atual)
+            atual = []
+    return {
+        "jal": jal,
+        "j": j,
+        "vtable": {v for v in ponteiros(".linkonce.d") if no_text(v)},
+        "data": {v for n in (".data", ".sdata") for v in ponteiros(n) if no_text(v)},
+        "rodata": tabelas,
+    }
+
+
+def scan(eb_path=None):
+    """Lista de Func cobrindo o .text, com os limites refinados:
+
+    1. parte do corte por jr $ra (scan_bruto);
+    2. inícios certos: alvos de jal, entradas de vtable (.linkonce.d) e ponteiros em .data;
+       uma função que contém um desses no meio é dividida ali;
+    3. jump tables (.rodata): os casos de um switch pertencem à função que faz o despacho;
+       inícios que só aparecem como caso de switch são juntados a ela;
+    4. alvos de j fora da própria função (tail calls) também viram inícios.
+    """
+    eb_path = _eboot_path(eb_path)
+    bruto = scan_bruto(eb_path)
+    refs = referencias(eb_path)
+    base, size = text_range(eb_path)
+    fim_text = base + size
+    certos = refs["jal"] | refs["vtable"] | refs["data"]
+    certos |= {t[0] for t in refs["rodata"] if len(t) == 1}   # ponteiro de função avulso
+    inicios = {f.addr for f in bruto} | certos
+    fim_de = {f.addr: f.addr + f.size for f in bruto}
+
+    # 3. jump tables: tabelas de 2+ alvos próximos entre si; o despacho vem antes do
+    #    primeiro caso, então todo início não-certo em [lo, hi] é só um caso do switch
+    for tab in refs["rodata"]:
+        if len(tab) < 2 or max(tab) - min(tab) > 0x8000:
+            continue
+        lo, hi = min(tab), max(tab)
+        for a in [a for a in inicios if lo <= a <= hi and a not in certos]:
+            inicios.discard(a)
+
+    # 4. tail calls: j para fora do trecho [início, próximo início)
+    ordenados = sorted(inicios)
+    for pc, t in refs["j"]:
+        k = bisect.bisect_right(ordenados, pc) - 1
+        ini = ordenados[k]
+        prox = ordenados[k + 1] if k + 1 < len(ordenados) else fim_text
+        if not (ini <= t < prox) and t not in inicios:
+            # só aceita se o alvo parece começo de função (é início no corte bruto)
+            if t in fim_de:
+                inicios.add(t)
+
+    eb = Eboot(eb_path)
+    words = struct.unpack("<%dI" % (size // 4), eb.read(base, size))
+    ordenados = sorted(inicios)
+    funcs = []
+    for k, a in enumerate(ordenados):
+        b = ordenados[k + 1] if k + 1 < len(ordenados) else fim_text
+        i0, i1 = (a - base) // 4, (b - base) // 4
+        while i1 > i0 + 1 and words[i1 - 1] == 0 and not desvia(words[i1 - 2]):  # padding no fim
+            i1 -= 1
+        cls, calls, stack, fpu, vfpu = classify(words[i0:i1])
+        funcs.append(Func(a, 4 * (i1 - i0), cls, calls, stack, fpu, vfpu))
+    return funcs
+
+
 def by_addr(funcs):
     return {f.addr: f for f in funcs}
 
@@ -138,9 +251,11 @@ def main():
     ap.add_argument("--list", metavar="CLASSE", help="lista as funções dessa(s) classe(s), ex.: A ou AB")
     ap.add_argument("--max", type=lambda s: int(s, 16), help="tamanho máximo (hex) para --list")
     ap.add_argument("--out", help="grava a tabela completa em TSV")
+    ap.add_argument("--mapa", action="store_true", help="regrava funcs_all.txt (mapa versionado)")
+    ap.add_argument("--bruto", action="store_true", help="só o corte por jr $ra, sem refinamento")
     args = ap.parse_args()
 
-    funcs = scan()
+    funcs = scan_bruto() if args.bruto else scan()
     if args.out:
         with open(args.out, "w", encoding="utf-8") as f:
             f.write("endereco\ttamanho\tclasse\tchamadas\tpilha\tfpu\tvfpu\n")
@@ -148,11 +263,18 @@ def main():
                 f.write(f"{x.addr:08X}\t{x.size:X}\t{x.cls}\t{int(x.calls)}\t{int(x.stack)}"
                         f"\t{int(x.fpu)}\t{int(x.vfpu)}\n")
         print(f"{len(funcs)} funções gravadas em {args.out}")
+    if args.mapa:
+        with open(os.path.join(ROOT, "funcs_all.txt"), "w", encoding="utf-8") as f:
+            f.write("# Mapa de funções do .text principal, gerado por tools/scan.py --mapa.\n"
+                    "# endereço tamanho classe (A-E; ver tools/scan.py). Não editar à mão.\n")
+            for x in funcs:
+                f.write(f"{x.addr:08X} {x.size:X} {x.cls}\n")
+        print(f"{len(funcs)} funções gravadas em funcs_all.txt")
     if args.list:
         for x in funcs:
             if x.cls in args.list.upper() and (args.max is None or x.size <= args.max):
                 print(f"{x.addr:08X} {x.size:X} {x.cls}")
-    elif not args.out:
+    elif not (args.out or args.mapa):
         resumo(funcs)
 
 

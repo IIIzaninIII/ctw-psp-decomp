@@ -13,6 +13,7 @@ O compilador do jogo é o **SN Systems `pspsnc` 1.2.7503.0**, com as flags **`-O
 | `src/` | C de cada função (`func_ENDEREÇO.c`) |
 | `asm/` | assembly alvo de cada função (gerado do seu EBOOT, formato do decomp.me; fora do git) |
 | `funcs.txt` | lista `nome endereço tamanho`; é o que o `check.py` confere |
+| `funcs_all.txt` | mapa de todas as funções do `.text` (`endereço tamanho classe`), gerado por `scan.py --mapa` |
 | `include/types.h` | `s8/u8/s16/u16/s32/u32` |
 | `tools/addfunc.py` | registra uma função nova a partir do endereço |
 | `tools/check.py` | compila com o `pspsnc` e compara com o EBOOT original |
@@ -62,8 +63,9 @@ ainda valem (mesmo hash do `.c` e do `include/`) e recompila o resto. `--offline
 Num clone novo o `asm/` não vem (é código do jogo). Para regenerar:
 `while read n a t; do python tools/addfunc.py $a $t; done < funcs.txt`
 
-`addfunc.py` estima o tamanho pelo primeiro `jr $ra` que não fique antes de um desvio. Funções com
-tail call (`j` para fora) ou jump table podem precisar do tamanho manual: `addfunc.py ENDEREÇO TAMANHO_HEX`.
+`addfunc.py` pega o tamanho do mapa do `scan.py`, cujos limites são refinados por alvos de `jal`,
+vtables, ponteiros em `.data`/`.rodata` e jump tables. Fora do mapa (endereço que não é início de
+função), estima pelo primeiro `jr $ra`; o tamanho manual continua valendo: `addfunc.py ENDEREÇO TAMANHO_HEX`.
 
 ## Dicas de matching (SNC)
 

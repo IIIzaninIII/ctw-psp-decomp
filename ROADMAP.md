@@ -1,28 +1,28 @@
 # Roadmap
 
-Retrato em 2026-12-12 e plano por fases. Os números vêm de uma varredura do `.text` do EBOOT que
-corta as funções em cada `jr $ra`; é uma aproximação (tail calls e jump tables distorcem alguns
-limites), boa para planejar, não para medir progresso oficial.
+Retrato em 2026-12-12 e plano por fases. Os números vêm do mapa de funções do `tools/scan.py`
+(corte por `jr $ra` refinado com alvos de `jal`, vtables, ponteiros e jump tables; ver
+`funcs_all.txt`). O progresso oficial é o do `tools/progress.py`, em bytes.
 
 ## Onde estamos
 
 | Item | Valor |
 |---|---|
 | `.text` principal | `0x08804040`–`0x08B34E1C`, 3,35 MB |
-| Funções estimadas | ~12.100 |
+| Funções (mapa refinado, `funcs_all.txt`) | 12.031 |
 | Casadas (100%) | 25 (1.036 bytes, 0,031%; `tools/progress.py`) |
 | Compilador local | `pspsnc` 1.2.7503.0 funcionando via WSL (`check.py`) |
 | Overlays | 166, ainda não mapeadas |
 
-Distribuição do `.text` por tipo de função:
+Distribuição do `.text` por tipo de função (mapa refinado; `tools/scan.py`):
 
 | Classe | Funções | Bytes | % do `.text` |
 |---|---:|---:|---:|
-| A. Folhas sem pilha, sem chamadas, sem FPU | 2.810 | 116 KB | 3,5% |
-| B. Folhas com FPU | 74 | 26 KB | 0,8% |
-| C. Pequenas (≤ 0x80) com chamadas | 4.249 | 297 KB | 8,9% |
-| D. Médias (≤ 0x200) | 3.491 | 906 KB | 27,1% |
-| E. Grandes (> 0x200) | 1.487 | 2.001 KB | 59,8% |
+| A. Folhas sem pilha, sem chamadas, sem FPU | 2.770 | 116 KB | 3,5% |
+| B. Folhas com FPU/VFPU | 74 | 16 KB | 0,5% |
+| C. Pequenas (≤ 0x80) com chamadas | 4.145 | 293 KB | 8,8% |
+| D. Médias (≤ 0x200) | 3.523 | 914 KB | 27,3% |
+| E. Grandes (> 0x200) | 1.519 | 2.006 KB | 59,9% |
 
 Leitura: metade das funções são pequenas (A+C), mas 60% do código está nas grandes. Contar
 funções casadas engana; o progresso deve ser medido em bytes.
@@ -113,6 +113,9 @@ Critério de saída: ≥ 90% da classe A casada; structs principais em `include/
 ## Próximos passos concretos
 
 1. ~~Fase 0, itens 1 a 3 (git, `scan.py`, `progress.py`)~~: feito em 2026-12-12.
+2. ~~Fase 0, item 4 (mapa)~~: feito em 2026-12-12. `funcs_all.txt` com 12.031 funções: 82 inícios
+   novos (alvos de `jal` no meio de outra função) e 162 falsos removidos (casos de switch).
+   Nenhum limite das 26 funções já registradas mudou.
 2. ~~Fase 0, item 5 (C++)~~: feito em 2026-12-12; ABI e convenções no README (seção C++).
    `func_08818FE8` (chamada virtual via `$a1`) ficou em 8,33%: ver comentário no fonte.
 3. Próximo lote de 20–30 folhas (classe A).
@@ -125,5 +128,6 @@ Critério de saída: ≥ 90% da classe A casada; structs principais em `include/
   não ter C equivalente direto.
 - **Versão das bibliotecas** (TinyXML, GameSpy, libc do SN): sem a versão exata, o atalho da
   Fase 3 perde força.
-- **Limites de função**: a estimativa atual vem de `jr $ra` e erra com tail calls; o item 4 da
-  Fase 0 corrige.
+- **Limites de função**: refinados (Fase 0, item 4). Restam ~1.500 inícios sem nenhuma
+  referência (jal/vtable/ponteiro): podem ser código morto, funções só chamadas por `jalr` com
+  endereço calculado, ou pedaços mal cortados. Conferir caso a caso ao trabalhar nelas.

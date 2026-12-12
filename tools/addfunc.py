@@ -3,9 +3,9 @@
 
 Uso: tools/addfunc.py 08969FC8 [tamanho_hex]
 
-Sem tamanho, estima o fim da função: o primeiro 'jr $ra' (mais o delay slot) que não
-fique antes do maior alvo de desvio condicional visto até ali. Confira o resultado;
-funções com tail call (j para fora) ou jump table podem precisar do tamanho manual.
+Sem tamanho, usa o mapa do tools/scan.py (limites refinados por jal, vtables e jump
+tables). Se o endereço não for início de função no mapa, avisa e estima o fim pelo
+primeiro 'jr $ra' que não fique antes de um desvio.
 """
 import os
 import re
@@ -13,7 +13,7 @@ import struct
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from common import ROOT, Eboot, load_config, load_funcs, md  # noqa: E402
+from common import ROOT, Eboot, load_config, load_funcs, md, src_path  # noqa: E402
 
 JR_RA = 0x03E00008
 
@@ -71,7 +71,16 @@ def main():
         sys.exit(__doc__)
     va = int(sys.argv[1], 16)
     eb = Eboot(load_config()["EBOOT"])
-    size = int(sys.argv[2], 16) if len(sys.argv) > 2 else guess_size(eb, va)
+    if len(sys.argv) > 2:
+        size = int(sys.argv[2], 16)
+    else:
+        import scan
+        f = scan.by_addr(scan.scan()).get(va)
+        if f:
+            size = f.size
+        else:
+            print(f"aviso: 0x{va:08X} não é início de função no mapa; estimando pelo jr $ra", file=sys.stderr)
+            size = guess_size(eb, va)
     name = f"func_{va:08X}"
     code = eb.read(va, size)
     os.makedirs(os.path.join(ROOT, "asm"), exist_ok=True)
@@ -84,7 +93,7 @@ def main():
     if name not in [f[0] for f in load_funcs()]:
         with open(os.path.join(ROOT, "funcs.txt"), "a", encoding="utf-8") as f:
             f.write(f"{name} {va:08X} {size:X}\n")
-    print(f"{name}: {size // 4} instruções (0x{size:X} bytes). asm/{name}.s e src/{name}.c prontos.")
+    print(f"{name}: {size // 4} instruções (0x{size:X} bytes). asm/{name}.s e src/{os.path.basename(src_path(name))} prontos.")
 
 
 if __name__ == "__main__":
