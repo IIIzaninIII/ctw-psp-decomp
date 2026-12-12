@@ -198,10 +198,25 @@ def scan(eb_path=None):
 
     # 3. jump tables: tabelas de 2+ alvos próximos entre si; o despacho vem antes do
     #    primeiro caso, então todo início não-certo em [lo, hi] é só um caso do switch
+    #    Tabela sem um "jr $reg" (não $ra) entre o início certo anterior e o primeiro caso é
+    #    de ponteiros de função (callbacks), não de switch: seus alvos viram inícios certos.
+    eb = Eboot(eb_path)
+    words = struct.unpack("<%dI" % (size // 4), eb.read(base, size))
+    certos_ord = sorted(certos)
+    switches = []
     for tab in refs["rodata"]:
         if len(tab) < 2 or max(tab) - min(tab) > 0x8000:
             continue
         lo, hi = min(tab), max(tab)
+        k = bisect.bisect_left(certos_ord, lo) - 1
+        dono = certos_ord[k] if k >= 0 else base
+        if any((w >> 26) == 0 and (w & 0x3F) == 0x08 and ((w >> 21) & 0x1F) != 31
+               for w in words[(dono - base) // 4:(lo - base) // 4]):
+            switches.append((lo, hi))
+        else:
+            certos |= set(tab)
+            inicios |= set(tab)
+    for lo, hi in switches:
         for a in [a for a in inicios if lo <= a <= hi and a not in certos]:
             inicios.discard(a)
 
@@ -216,8 +231,6 @@ def scan(eb_path=None):
             if t in fim_de:
                 inicios.add(t)
 
-    eb = Eboot(eb_path)
-    words = struct.unpack("<%dI" % (size // 4), eb.read(base, size))
     ordenados = sorted(inicios)
     funcs = []
     for k, a in enumerate(ordenados):
