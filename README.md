@@ -6,6 +6,39 @@ Projeto para reconstruir o código C do GTA: Chinatown Wars (PSP, `ULUS10490` v1
 O compilador do jogo é o **SN Systems `pspsnc` 1.2.7503.0**, com as flags **`-O2 -g`**
 (confirmado em 7 funções no decomp.me; sem o `-g` o delay slot sai diferente).
 
+<!-- progresso:inicio -->
+## Progresso
+
+_Atualizado em 12/12/2026 com `tools/progress.py --readme`. Conta só o código do jogo (sem as bibliotecas GCC, classe L)._
+
+| | Progresso | |
+|---|---|---:|
+| **Bytes de código** | `▎░░░░░░░░░░░░░░░░░░░░░░░░` **1,47%** | 47.524 de 3.222.044 |
+| **Funções** | `████░░░░░░░░░░░░░░░░░░░░░` **16,11%** | 1.936 de 12.021 |
+
+### Por classe de função
+
+| Classe | Funções | Bytes |
+|---|---|---|
+| A. Folhas (sem pilha, chamadas nem FPU) | `█████▋░░░░░░░░░` 38,1% (1.062/2.789) | `██░░░░░░░░░░░░░` 13,6% |
+| B. Folhas com FPU/VFPU | `█▋░░░░░░░░░░░░░` 11,4% (8/70) | `░░░░░░░░░░░░░░░` 0,4% |
+| C. Pequenas (≤ 0x80) com chamadas | `███░░░░░░░░░░░░` 20,5% (866/4.218) | `█▋░░░░░░░░░░░░░` 10,9% |
+| D. Médias (≤ 0x200) | `░░░░░░░░░░░░░░░` 0,0% (0/3.479) | `░░░░░░░░░░░░░░░` 0,0% |
+| E. Grandes (> 0x200) | `░░░░░░░░░░░░░░░` 0,0% (0/1.465) | `░░░░░░░░░░░░░░░` 0,0% |
+
+### Fases do [roadmap](ROADMAP.md)
+
+| Fase | Status |
+|---|---|
+| 0. Infraestrutura (git, mapa de funções, progresso, C++) | ✅ concluída |
+| 1. Folhas (classe A) | 🔄 em andamento (38,1% das funções, 13,6% dos bytes) |
+| 2. Pequenas com chamadas (classes B e C) | 🔄 em andamento (20,4% das funções, 10,4% dos bytes) |
+| 3. Bibliotecas conhecidas (TinyXML, GameSpy) | ⏳ não começou |
+| 4. Médias e grandes (classes D e E) | ⏳ não começou |
+| 5. Overlays (166) | ⏳ não começou |
+| 6. Rebuild do EBOOT idêntico | ⏳ não começou |
+<!-- progresso:fim -->
+
 ## O que vem aqui
 
 | Pasta/arquivo | Para quê |
