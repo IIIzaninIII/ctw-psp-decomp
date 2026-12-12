@@ -9,8 +9,8 @@ Retrato em 2026-12-12 e plano por fases. Os números vêm do mapa de funções d
 | Item | Valor |
 |---|---|
 | `.text` principal | `0x08804040`–`0x08B34E1C`, 3,35 MB |
-| Funções (mapa refinado, `funcs_all.txt`) | 12.031 |
-| Casadas (100%) | 25 (1.036 bytes, 0,031%; `tools/progress.py`) |
+| Funções (mapa refinado, `funcs_all.txt`) | 12.192 |
+| Casadas (100%) | 102 (2.948 bytes, 0,088%; `tools/progress.py`) |
 | Compilador local | `pspsnc` 1.2.7503.0 funcionando via WSL (`check.py`) |
 | Overlays | 166, ainda não mapeadas |
 
@@ -18,11 +18,11 @@ Distribuição do `.text` por tipo de função (mapa refinado; `tools/scan.py`):
 
 | Classe | Funções | Bytes | % do `.text` |
 |---|---:|---:|---:|
-| A. Folhas sem pilha, sem chamadas, sem FPU | 2.770 | 116 KB | 3,5% |
+| A. Folhas sem pilha, sem chamadas, sem FPU | 2.825 | 118 KB | 3,5% |
 | B. Folhas com FPU/VFPU | 74 | 16 KB | 0,5% |
-| C. Pequenas (≤ 0x80) com chamadas | 4.145 | 293 KB | 8,8% |
-| D. Médias (≤ 0x200) | 3.523 | 914 KB | 27,3% |
-| E. Grandes (> 0x200) | 1.519 | 2.006 KB | 59,9% |
+| C. Pequenas (≤ 0x80) com chamadas | 4.264 | 298 KB | 8,9% |
+| D. Médias (≤ 0x200) | 3.514 | 912 KB | 27,2% |
+| E. Grandes (> 0x200) | 1.515 | 2.002 KB | 59,8% |
 
 Leitura: metade das funções são pequenas (A+C), mas 60% do código está nas grandes. Contar
 funções casadas engana; o progresso deve ser medido em bytes.
@@ -118,7 +118,11 @@ Critério de saída: ≥ 90% da classe A casada; structs principais em `include/
    Nenhum limite das 26 funções já registradas mudou.
 2. ~~Fase 0, item 5 (C++)~~: feito em 2026-12-12; ABI e convenções no README (seção C++).
    `func_08818FE8` (chamada virtual via `$a1`) ficou em 8,33%: ver comentário no fonte.
-3. Próximo lote de 20–30 folhas (classe A).
+3. ~~Primeiro lote da Fase 1~~ (2026-12-12): classe `Stats` em `0x08A3A770`–`0x08A3AEE4`,
+   77 funções (68 métodos + 9 wrappers da instância global), todas 100%. Começou o
+   `include/` compartilhado (`include/stats.h`, item 6 da Fase 0).
+4. Próximo lote de folhas. Evitar `0x08B10000`+: é a libc do SN (`abs`, `rand`, `memset`,
+   `memcpy`...), que deve ser marcada como biblioteca, não decompilada.
 
 ## Riscos e perguntas em aberto
 

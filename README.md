@@ -83,6 +83,14 @@ função), estima pelo primeiro `jr $ra`; o tamanho manual continua valendo: `ad
   impede que `count - 1` seja dobrado no offset).
 - `switch` com casos esparsos sai como uma árvore de `slti`/`beql`, não como jump table.
 - Os campos de struct vêm do assembly (`lhu 0x1c($a0)` = `u16` no offset 0x1C); use `pad[]` para o resto.
+- Parâmetro `u16`/`u8` gera `andi $aN, 0xffff`/`0xff` no começo da função; sem esse `andi`, o
+  parâmetro é de 32 bits (mesmo quando só é gravado com `sh`/`sb`).
+- `move` de um parâmetro logo no início (ex.: `move $a3, $a2`): copie-o numa variável local
+  (`u32 add = n;`) e use a cópia (`func_08A3AE28`).
+- Construtor: a lista de inicialização (`: data(f()), f_8(0), f_C(1)`) agenda diferente das
+  atribuições no corpo (`func_08A3A890`).
+- Famílias de métodos quase iguais (mesmo padrão, só muda o offset): case um de cada padrão à
+  mão, depois gere o resto; foi assim com a classe `Stats` (`include/stats.h`, 68 métodos).
 
 ## C++ (o jogo é C++)
 
