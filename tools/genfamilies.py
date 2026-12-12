@@ -8,9 +8,10 @@ Uso:
                                                gera src/ e registra em funcs.txt
   tools/genfamilies.py all                     todas as formas
 
-Cada forma é uma lista de instruções normalizadas (números viram N, endereços viram ADDR) e um
-gerador que recebe os operandos da função e devolve o corpo em C. Antes de gerar uma família
-inteira, confira algumas com check.py; formas que não casam devem ser corrigidas aqui.
+Cada forma é uma lista de instruções normalizadas (números viram N, endereços viram ADDR), ou
+"@ENDEREÇO" de uma função de exemplo, e um gerador que recebe os operandos da função e devolve o corpo em C. Antes de gerar uma família
+inteira, confira algumas com check.py; formas que não casam devem ser corrigidas aqui. Um
+gerador que devolve texto começando com "//cpp" gera um .cpp (ex.: destrutores).
 Nomes de tipos e globais são provisórios (S_<endereço>, D_<endereço>, func_<endereço>).
 """
 import argparse
@@ -209,6 +210,159 @@ def f_call_global_ptr(o, nome):
             f"void {nome}(void) {{\n    {fn(t)}({g(d)});\n}}\n")
 
 
+def f_ctor_vtbl(o, nome):
+    t, d, off = o.n(3), o.hi_lo(5, 6), o.n(7, 0)
+    S = f"S_{o.f.addr:08X}"
+    return st(S, [(off, "void*", "vtbl")]) + (
+        f"extern u8 {g(d)}[];\nvoid {fn(t)}();\n\n"
+        f"// Construtor de classe derivada: chama o da base e grava o ponteiro da vtable.\n"
+        f"{S}* {nome}({S}* p) {{\n    {fn(t)}(p);\n    p->vtbl = {g(d)};\n    return p;\n}}\n")
+
+
+def f_chain_u8(o, nome):
+    t1, t2 = o.n(3), o.n(6)
+    return (f"void* {fn(t1)}();\nvoid {fn(t2)}();\n\n"
+            f"void {nome}(void* a, u8 b) {{\n    {fn(t2)}({fn(t1)}(a), b);\n}}\n")
+
+
+def f_call_set_u8u(o, nome):
+    t, off = o.n(3), o.n(6, 0)
+    S = f"S_{o.f.addr:08X}"
+    return st(S, [(off, "u8", "f")]) + (
+        f"{S}* {fn(t)}();\n\nstatic __inline void set({S}* p, u8 v) {{\n    p->f = v;\n}}\n\n"
+        f"void {nome}(void* a, u8 v) {{\n    set({fn(t)}(a), v);\n}}\n")
+
+
+def f_ret_call_idx_u8(o, nome):
+    t, off = o.n(3), o.n(6, 0)
+    S = f"S_{o.f.addr:08X}"
+    return st(S, [(off, "u8", "f[1]")]) + (
+        f"{S}* {fn(t)}();\n\nu8 {nome}(void* a, s32 i) {{\n    return {fn(t)}(a)->f[i];\n}}\n")
+
+
+def f_deref_ptr(o, nome):
+    off = o.n(0, 0)
+    S = f"S_{o.f.addr:08X}"
+    return st(S, [(off, "u32*", "q")]) + f"u32 {nome}({S}* p) {{\n    return *p->q;\n}}\n"
+
+
+def f_dtor_trivial(o, nome):
+    C = f"C_{o.f.addr:08X}"
+    return ("//cpp\n"
+            f"// Destrutor sem vtable e sem membros a destruir: o corpo é só o \"delete this\" opcional.\n"
+            f"class {C} {{\npublic:\n    ~{C}();\n}};\n\n{C}::~{C}() {{\n}}\n")
+
+
+def f_set_global_u8_inline(o, nome):
+    d, off = o.hi_lo(1, 3), o.n(5, 0)
+    G = f"G_{d:08X}"
+    return st(G, [(off, "u8", "f")]) + (
+        f"extern {G} {g(d)};\n\nstatic __inline void set(u8* p, u8 v) {{\n    *p = v;\n}}\n\n"
+        f"// $a0 (this) é ignorado. O setter inline com u8 gera o segundo andi 0xff.\n"
+        f"void {nome}(void* self, u8 v) {{\n    set(&{g(d)}.f, v);\n}}\n")
+
+
+def f_call_global_a0(o, nome):
+    t, d = o.n(4), o.hi_lo(2, 5)
+    return (f"extern u8 {g(d)}[];\nvoid {fn(t)}();\n\n"
+            f"void {nome}(void* p) {{\n    {fn(t)}({g(d)}, p);\n}}\n")
+
+
+def f_s16_out(o, nome):
+    off = o.n(0, 0)
+    S = f"S_{o.f.addr:08X}"
+    return st(S, [(off, "s16", "f")]) + (
+        f"static __inline void put(s32* out, s16 v) {{\n    *out = v;\n}}\n\n"
+        f"void {nome}({S}* p, s32* out) {{\n    put(out, p->f);\n}}\n")
+
+
+def f_call_globalptr_u8(o, nome):
+    t, d = o.n(4), o.hi_lo(1, 5)
+    return (f"extern void* {g(d)};\nvoid {fn(t)}();\n\n"
+            f"// $a0 (this) é ignorado.\nvoid {nome}(void* self, u8 v) {{\n    {fn(t)}({g(d)}, v);\n}}\n")
+
+
+def f_call_a0_global(o, nome):
+    t, d = o.n(3), o.hi_lo(1, 4)
+    return (f"extern u8 {g(d)}[];\nvoid {fn(t)}();\n\n"
+            f"void {nome}(void* p) {{\n    {fn(t)}(p, {g(d)});\n}}\n")
+
+
+def f_call_set_const_u8(o, nome):
+    t, c, off = o.n(3), o.n(5, -1), o.n(6, 0)
+    S = f"S_{o.f.addr:08X}"
+    return st(S, [(off, "u8", "f")]) + (
+        f"void {fn(t)}();\n\nvoid {nome}({S}* p) {{\n    {fn(t)}(p);\n    p->f = {c};\n}}\n")
+
+
+def f_field_out(o, nome):
+    off = o.n(0, 0)
+    S = f"S_{o.f.addr:08X}"
+    return st(S, [(off, "u32", "f")]) + f"void {nome}({S}* p, u32* out) {{\n    *out = p->f;\n}}\n"
+
+
+def f_call_a0_zero(o, nome):
+    t = o.n(2)
+    return f"void {fn(t)}();\n\nvoid {nome}(void* p) {{\n    {fn(t)}(p, 0);\n}}\n"
+
+
+def f_call4_const(o, nome):
+    t, d1, d2, c1, c2 = o.n(7), o.hi_lo(1, 5), o.hi_lo(2, 8), o.n(3, -1), o.n(4, -1)
+    return (f"extern u8 {g(d1)}[];\nextern u8 {g(d2)}[];\nvoid {fn(t)}();\n\n"
+            f"void {nome}(void) {{\n    {fn(t)}({g(d1)}, {c1}, {c2}, {g(d2)});\n}}\n")
+
+
+def f_call_a0_0_n(o, nome):
+    t, c = o.n(3), o.n(4, -1)
+    return f"void {fn(t)}();\n\nvoid {nome}(void* p) {{\n    {fn(t)}(p, 0, {c});\n}}\n"
+
+
+def f_call5_const(o, nome):
+    t = o.n(8)
+    d1, d2 = o.hi_lo(1, 6), o.hi_lo(2, 9)
+    c1, c2, c3 = o.n(3, -1), o.n(4, -1), o.n(5, -1)
+    return (f"extern u8 {g(d1)}[];\nextern u8 {g(d2)}[];\nvoid {fn(t)}();\n\n"
+            f"void {nome}(void) {{\n    {fn(t)}({g(d1)}, {c1}, {c2}, {c3}, {g(d2)});\n}}\n")
+
+
+def f_ret_global_field(o, nome):
+    d, off = o.hi_lo(0, 1), o.n(3, 0)
+    G = f"G_{d:08X}"
+    return st(G, [(off, "u32", "f")]) + (
+        f"extern {G} {g(d)};\n\nu32 {nome}(void) {{\n    return {g(d)}.f;\n}}\n")
+
+
+def f_set_const_u32(o, nome):
+    c, off = o.n(0, -1), o.n(2, 0)
+    S = f"S_{o.f.addr:08X}"
+    return st(S, [(off, "u32", "f")]) + f"void {nome}({S}* p) {{\n    p->f = {c};\n}}\n"
+
+
+def f_ret_call_u32(o, nome):
+    t, off = o.n(2), o.n(4, 0)
+    S = f"S_{o.f.addr:08X}"
+    return st(S, [(off, "u32", "f")]) + (
+        f"{S}* {fn(t)}();\n\nu32 {nome}(void) {{\n    return {fn(t)}()->f;\n}}\n")
+
+
+def f_call_deref(o, nome):
+    t = o.n(2)
+    return f"void {fn(t)}();\n\nvoid {nome}(void** p) {{\n    {fn(t)}(*p);\n}}\n"
+
+
+def f_call_global_u8(o, nome):
+    t, d = o.n(4), o.hi_lo(1, 5)
+    return (f"extern u8 {g(d)}[];\nvoid {fn(t)}();\n\n"
+            f"// $a0 (this) é ignorado.\nvoid {nome}(void* self, u8 v) {{\n    {fn(t)}({g(d)}, v);\n}}\n")
+
+
+def f_zero_two(o, nome):
+    o1, o2 = o.n(0, 0), o.n(2, 0)
+    S = f"S_{o.f.addr:08X}"
+    return st(S, [(o1, "u32", "a"), (o2, "u32", "b")]) + (
+        f"void {nome}({S}* p) {{\n    p->a = 0;\n    p->b = 0;\n}}\n")
+
+
 FORMAS = {
     "call0": ("addiu $sp, $sp, N ; sw $ra, ($sp) ; jal ADDR ; nop ; lw $ra, ($sp) ; jr $ra ; addiu $sp, $sp, N", f_call0),
     "call_global": ("addiu $sp, $sp, N ; lui $a0, N ; sw $ra, ($sp) ; jal ADDR ; addiu $a0, $a0, N ; lw $ra, ($sp) ; jr $ra ; addiu $sp, $sp, N", f_call_global),
@@ -228,6 +382,29 @@ FORMAS = {
     "call_set_u8": ("addiu $sp, $sp, N ; sw $s0, ($sp) ; sw $ra, N($sp) ; jal ADDR ; move $s0, $a1 ; sb $s0, N($v0) ; lw $s0, ($sp) ; lw $ra, N($sp) ; jr $ra ; addiu $sp, $sp, N", f_call_set_u8),
     "set_const_u8": ("ori $a1, $zero, N ; jr $ra ; sb $a1, N($a0)", f_set_const_u8),
     "ret_global_u32": ("lui $a0, N ; jr $ra ; lw $v0, N($a0)", f_ret_global_u32),
+    "ctor_vtbl": ("@088A1E80", f_ctor_vtbl),
+    "chain_u8": ("@08A0B3AC", f_chain_u8),
+    "call_set_u8u": ("@08A0D31C", f_call_set_u8u),
+    "ret_call_idx_u8": ("@08A36FA4", f_ret_call_idx_u8),
+    "deref_ptr": ("@0883F7DC", f_deref_ptr),
+    "dtor_trivial": ("@088623B4", f_dtor_trivial),
+    "set_global_u8_inline": ("@08A1319C", f_set_global_u8_inline),
+    "call_global_a0": ("@088B15A0", f_call_global_a0),
+    "s16_out": ("@08AB5FF4", f_s16_out),
+    "call_globalptr_u8": ("@08A19788", f_call_globalptr_u8),
+    "call_a0_global": ("@0882FB98", f_call_a0_global),
+    "call_set_const_u8": ("@0883DDD8", f_call_set_const_u8),
+    "field_out": ("@0883F79C", f_field_out),
+    "call_a0_zero": ("@088411F4", f_call_a0_zero),
+    "call4_const": ("@0886D714", f_call4_const),
+    "call_a0_0_n": ("@08871F80", f_call_a0_0_n),
+    "call5_const": ("@0884A020", f_call5_const),
+    "ret_global_field": ("@0884D450", f_ret_global_field),
+    "set_const_u32": ("@0884DA20", f_set_const_u32),
+    "ret_call_u32": ("@08904A14", f_ret_call_u32),
+    "call_deref": ("@089097F0", f_call_deref),
+    "call_global_u8": ("@08A2C354", f_call_global_u8),
+    "zero_two": ("@08805D20", f_zero_two),
     "call_global_ptr": ("addiu $sp, $sp, N ; lui $a0, N ; sw $ra, ($sp) ; jal ADDR ; lw $a0, N($a0) ; lw $ra, ($sp) ; jr $ra ; addiu $sp, $sp, N", f_call_global_ptr),
 }
 
@@ -235,7 +412,16 @@ FORMAS = {
 def candidatas(eb):
     """{forma: [(Func, Ops)]} para as funções ainda fora de funcs.txt."""
     feitos = {a for _, a, _ in load_funcs()}
-    por_chave = {v[0]: k for k, v in FORMAS.items()}
+    mapa = scan.by_addr(scan.scan())
+
+    def chave_de(f):
+        return " ; ".join(normalizar(t) for _, t in disasm_lines(eb.read(f.addr, f.size), f.addr))
+
+    por_chave = {}
+    for k, (chave, _) in FORMAS.items():
+        if chave.startswith("@"):       # forma dada por uma função de exemplo
+            chave = chave_de(mapa[int(chave[1:], 16)])
+        por_chave[chave] = k
     out = {k: [] for k in FORMAS}
     for f in scan.scan():
         if f.addr in feitos or f.cls == "L" or f.addr >= LIBC_INICIO or f.size > 0x80:
@@ -273,8 +459,11 @@ def main():
             novos.append(nome)
             if args.dry_run:
                 continue
-            src = os.path.join(ROOT, "src", nome + ".c")
-            if not os.path.exists(src) and not os.path.exists(src[:-2] + ".cpp"):
+            ext = ".c"
+            if corpo.startswith("//cpp\n"):
+                ext, corpo = ".cpp", corpo[len("//cpp\n"):]
+            src = os.path.join(ROOT, "src", nome + ext)
+            if not os.path.exists(src[:-len(ext)] + ".c") and not os.path.exists(src[:-len(ext)] + ".cpp"):
                 with open(src, "w", encoding="utf-8") as fs:
                     fs.write('#include "types.h"\n\n' + corpo)
             with open(os.path.join(ROOT, "funcs.txt"), "a", encoding="utf-8") as fl:
