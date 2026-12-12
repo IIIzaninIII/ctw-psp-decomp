@@ -19,6 +19,9 @@ O compilador do jogo é o **SN Systems `pspsnc` 1.2.7503.0**, com as flags **`-O
 | `tools/check.py` | compila com o `pspsnc` e compara com o EBOOT original |
 | `tools/scan.py` | corta o `.text` em funções e classifica (A–E); lista candidatas |
 | `tools/progress.py` | % casado em bytes e em funções, total e por classe |
+| `tools/mkstruct.py` | monta uma struct com `pad` a partir de `offset:tipo` (ex.: `0xAA8:s32 0xAB2:u16`) |
+| `tools/gentrivial.py` | gera o C das funções de 8 bytes (`jr $ra` + 1 instrução) |
+| `include/globals.h` | globais do `.bss` usadas por várias funções (`D_ENDEREÇO`) |
 | `assets/` | **seu** `ULUS10490_EBOOT.BIN` (não vai para o git) |
 
 As 7 funções iniciais (`src/`) são as que já bateram 100% no decomp.me.
@@ -112,6 +115,15 @@ chamam virtuais (`func_0883DDAC`, `func_0886F2B4`).
   Para casar, declare `i` virtuais quaisquer antes do certo (veja `src/func_0883DDAC.cpp`).
 - vtables e funções implícitas vão para `.gnu.linkonce.d`/`.gnu.linkonce.t`; o `.linkonce.d`
   do EBOOT (0x6720 bytes) deve ser onde estão as vtables do jogo.
+
+## Bibliotecas (classe L)
+
+Parte do `.text` foi compilada com **GCC**, não com o SN (o EBOOT tem uma seção
+`gcc_compiled_long32`). Dá para reconhecer pelo `move` codificado como `addu rd, rs, $zero`
+(o SN usa `or`) e pelas constantes com `addiu` (o SN usa `ori`). O `pspsnc` não gera esse código,
+então essas faixas (`BIBLIOTECAS` em `tools/scan.py`) viram a classe L e ficam fora do total do
+`progress.py`. A libc do SN (`0x08B10000` em diante: `abs`, `rand`, `memset`, `memcpy`...) é SN,
+mas também é biblioteca: por ora só evitamos.
 
 ## Limites conhecidos
 

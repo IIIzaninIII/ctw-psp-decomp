@@ -9,8 +9,8 @@ Retrato em 2026-12-12 e plano por fases. Os números vêm do mapa de funções d
 | Item | Valor |
 |---|---|
 | `.text` principal | `0x08804040`–`0x08B34E1C`, 3,35 MB |
-| Funções (mapa refinado, `funcs_all.txt`) | 12.192 |
-| Casadas (100%) | 102 (2.948 bytes, 0,088%; `tools/progress.py`) |
+| Funções (mapa refinado, `funcs_all.txt`) | 12.192, das quais 171 de bibliotecas GCC (classe L) |
+| Casadas (100%) | 722 (8.372 bytes, 0,26% da meta; `tools/progress.py`) |
 | Compilador local | `pspsnc` 1.2.7503.0 funcionando via WSL (`check.py`) |
 | Overlays | 166, ainda não mapeadas |
 
@@ -18,11 +18,12 @@ Distribuição do `.text` por tipo de função (mapa refinado; `tools/scan.py`):
 
 | Classe | Funções | Bytes | % do `.text` |
 |---|---:|---:|---:|
-| A. Folhas sem pilha, sem chamadas, sem FPU | 2.825 | 118 KB | 3,5% |
-| B. Folhas com FPU/VFPU | 74 | 16 KB | 0,5% |
-| C. Pequenas (≤ 0x80) com chamadas | 4.264 | 298 KB | 8,9% |
-| D. Médias (≤ 0x200) | 3.514 | 912 KB | 27,2% |
-| E. Grandes (> 0x200) | 1.515 | 2.002 KB | 59,8% |
+| A. Folhas sem pilha, sem chamadas, sem FPU | 2.789 | 114 KB | 3,4% |
+| B. Folhas com FPU/VFPU | 70 | 15 KB | 0,4% |
+| C. Pequenas (≤ 0x80) com chamadas | 4.218 | 295 KB | 8,8% |
+| D. Médias (≤ 0x200) | 3.479 | 902 KB | 27,0% |
+| E. Grandes (> 0x200) | 1.465 | 1.897 KB | 56,7% |
+| L. Bibliotecas GCC (fora da meta) | 171 | 124 KB | 3,7% |
 
 Leitura: metade das funções são pequenas (A+C), mas 60% do código está nas grandes. Contar
 funções casadas engana; o progresso deve ser medido em bytes.
@@ -121,7 +122,11 @@ Critério de saída: ≥ 90% da classe A casada; structs principais em `include/
 3. ~~Primeiro lote da Fase 1~~ (2026-12-12): classe `Stats` em `0x08A3A770`–`0x08A3AEE4`,
    77 funções (68 métodos + 9 wrappers da instância global), todas 100%. Começou o
    `include/` compartilhado (`include/stats.h`, item 6 da Fase 0).
-4. Próximo lote de folhas. Evitar `0x08B10000`+: é a libc do SN (`abs`, `rand`, `memset`,
+4. ~~Lote 2~~ (2026-12-12): 27 acessores de globais em `0x08A31EB0`–`0x08A3A68C`
+   (`include/globals.h`) e 593 funções de 8 bytes geradas pelo `tools/gentrivial.py`, todas
+   100%. `func_08A35D58` (inserção em lista via base em offset 8) ficou NONMATCHING.
+   Achado: bibliotecas GCC no `.text` (classe L, ver README).
+5. Próximo lote de folhas. Evitar `0x08B10000`+: é a libc do SN (`abs`, `rand`, `memset`,
    `memcpy`...), que deve ser marcada como biblioteca, não decompilada.
 
 ## Riscos e perguntas em aberto
