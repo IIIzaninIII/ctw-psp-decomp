@@ -1,0 +1,183 @@
+#!/usr/bin/env python3
+"""Compila src/<função>.c com o pspsnc e compara com o EBOOT original.
+
+Uso:
+  tools/check.py                   confere todas as funções de funcs.txt
+  tools/check.py func_08969FC8     confere só essa
+  tools/check.py -d func_08969FC8  mostra também o diff lado a lado
+  tools/check.py --obj x.o func_X  usa um .o já pronto (sem compilar)
+
+Relocações (jal, lui/addiu de endereços) são ignoradas na comparação, porque o
+linker ainda não resolveu esses valores no .o.
+"""
+import argparse
+import hashlib
+import json
+import os
+import shlex
+import struct
+import subprocess
+import sys
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from common import ROOT, Eboot, disasm_lines, load_config, load_funcs  # noqa: E402
+from elftools.elf.elffile import ELFFile  # noqa: E402
+
+R_MIPS_26 = 4
+MASCARA_RELOC = {4: 0xFC000000}  # R_MIPS_26: mantém só o opcode
+# HI16/LO16/GPREL16/etc.: mantém tudo menos os 16 bits baixos
+for _t in (5, 6, 7, 8, 9):
+    MASCARA_RELOC[_t] = 0xFFFF0000
+
+
+def wslpath(p):
+    return subprocess.check_output(["wslpath", "-w", p], text=True).strip()
+
+
+def compilar(cfg, name):
+    cc = cfg["PSPSNC"]
+    if not cc:
+        sys.exit("PSPSNC não definido. Edite config.env (veja config.env.example).")
+    src = os.path.join(ROOT, "src", name + ".c")
+    obj = os.path.join(ROOT, "build", name + ".o")
+    inc = os.path.join(ROOT, "include")
+    os.makedirs(os.path.dirname(obj), exist_ok=True)
+    if os.path.exists(obj):
+        os.remove(obj)
+    if cc.lower().endswith(".exe"):
+        src, obj_arg, inc = wslpath(src), wslpath(obj), wslpath(inc)
+    else:
+        obj_arg = obj
+    cmd = [cc] + shlex.split(cfg["CFLAGS"]) + ["-c", f"-I{inc}", src, "-o", obj_arg]
+    r = subprocess.run(cmd, capture_output=True, text=True)
+    if r.returncode != 0 or not os.path.exists(obj):
+        print((r.stdout + r.stderr).strip())
+        return None
+    if r.stderr.strip():
+        print(r.stderr.strip())
+    return obj
+
+
+def extrair(obj, name, tamanho):
+    """Devolve (bytes, máscara por palavra) da função dentro do .o."""
+    elf = ELFFile(open(obj, "rb"))
+    symtab = elf.get_section_by_name(".symtab")
+    sym = None
+    for cand in (name, "_" + name):
+        achados = symtab.get_symbol_by_name(cand)
+        if achados:
+            sym = achados[0]
+            break
+    if sym is None:
+        sys.exit(f"símbolo {name} não encontrado em {obj} (a função tem outro nome?)")
+    sec = elf.get_section(sym["st_shndx"])
+    ini = sym["st_value"]
+    dados = sec.data()[ini:ini + tamanho]
+    mascaras = [0xFFFFFFFF] * (len(dados) // 4)
+    for relname in (".rel" + sec.name, ".rela" + sec.name):
+        rs = elf.get_section_by_name(relname)
+        if rs is None:
+            continue
+        for rel in rs.iter_relocations():
+            off = rel["r_offset"] - ini
+            if 0 <= off < len(dados):
+                t = rel["r_info_type"]
+                mascaras[off // 4] = MASCARA_RELOC.get(t, 0xFFFF0000)
+    return dados, mascaras
+
+
+def palavras(b):
+    return struct.unpack("<%dI" % (len(b) // 4), b[:len(b) // 4 * 4])
+
+
+def comparar(alvo, atual, mascaras, base, mostrar_diff):
+    pa, pc = palavras(alvo), palavras(atual)
+    n = max(len(pa), len(pc))
+    iguais = 0
+    la, lc = disasm_lines(alvo, base), disasm_lines(atual, base)
+    linhas = []
+    for i in range(n):
+        wa = pa[i] if i < len(pa) else None
+        wc = pc[i] if i < len(pc) else None
+        m = mascaras[i] if i < len(mascaras) else 0xFFFFFFFF
+        ok = wa is not None and wc is not None and (wa & m) == (wc & m)
+        iguais += ok
+        ta = la[i][1] if i < len(la) else ""
+        tc = lc[i][1] if i < len(lc) else ""
+        linhas.append(f"{'  ' if ok else '! '}{base + 4 * i:08X}  {ta:<34}{tc}")
+    pct = 100.0 * iguais / n if n else 0.0
+    if mostrar_diff or iguais != n:
+        print(f"  {'':10}  {'ALVO':<34}ATUAL")
+        print("\n".join(linhas))
+    return pct, iguais == n and len(pa) == len(pc)
+
+
+STATUS = os.path.join(ROOT, "build", "status.json")
+
+
+def src_hash(name):
+    """Hash do C da função e dos headers: muda quando algo que afeta a compilação muda."""
+    h = hashlib.sha1()
+    paths = [os.path.join(ROOT, "src", name + ".c")]
+    inc = os.path.join(ROOT, "include")
+    if os.path.isdir(inc):
+        paths += sorted(os.path.join(inc, f) for f in os.listdir(inc))
+    for p in paths:
+        if os.path.isfile(p):
+            h.update(open(p, "rb").read())
+    return h.hexdigest()
+
+
+def load_status():
+    try:
+        return json.load(open(STATUS, encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+
+
+def save_status(st):
+    os.makedirs(os.path.dirname(STATUS), exist_ok=True)
+    json.dump(st, open(STATUS, "w", encoding="utf-8"), indent=1, sort_keys=True)
+
+
+def checar(cfg, eb, name, va, size, obj=None, mostrar_diff=False):
+    """Compila e compara uma função. Devolve (pct, ok); pct None = erro de compilação."""
+    obj = obj or compilar(cfg, name)
+    if obj is None:
+        return None, False
+    atual, mascaras = extrair(obj, name, size)
+    alvo = eb.read(va, size)
+    return comparar(alvo, atual, mascaras, va, mostrar_diff)
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("nomes", nargs="*")
+    ap.add_argument("-d", "--diff", action="store_true")
+    ap.add_argument("--obj", help="usa este .o em vez de compilar")
+    args = ap.parse_args()
+
+    cfg = load_config()
+    eb = Eboot(cfg["EBOOT"])
+    funcs = load_funcs()
+    if args.nomes:
+        funcs = [f for f in funcs if f[0] in args.nomes]
+        if not funcs:
+            sys.exit("nenhuma dessas funções está em funcs.txt (use tools/addfunc.py)")
+    todos_ok = True
+    st = load_status()
+    for name, va, size in funcs:
+        pct, ok = checar(cfg, eb, name, va, size, args.obj, args.diff)
+        if not args.obj:  # resultado de um .o avulso não vale para o src/
+            st[name] = {"hash": src_hash(name), "ok": ok, "pct": pct, "size": size}
+        if pct is None:
+            print(f"{name}: ERRO de compilação")
+        else:
+            print(f"{name}: {pct:6.2f}%  {'OK' if ok else 'diferente'}")
+        todos_ok &= ok
+    save_status(st)
+    sys.exit(0 if todos_ok else 1)
+
+
+if __name__ == "__main__":
+    main()

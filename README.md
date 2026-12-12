@@ -1,0 +1,91 @@
+# GTA: Chinatown Wars (PSP, EUA) — decompilação
+
+Projeto para reconstruir o código C do GTA: Chinatown Wars (PSP, `ULUS10490` v1.01) de forma
+**matching**: o C compilado com o compilador original gera exatamente os mesmos bytes do jogo.
+
+O compilador do jogo é o **SN Systems `pspsnc` 1.2.7503.0**, com as flags **`-O2 -g`**
+(confirmado em 7 funções no decomp.me; sem o `-g` o delay slot sai diferente).
+
+## O que vem aqui
+
+| Pasta/arquivo | Para quê |
+|---|---|
+| `src/` | C de cada função (`func_ENDEREÇO.c`) |
+| `asm/` | assembly alvo de cada função (gerado do seu EBOOT, formato do decomp.me; fora do git) |
+| `funcs.txt` | lista `nome endereço tamanho`; é o que o `check.py` confere |
+| `include/types.h` | `s8/u8/s16/u16/s32/u32` |
+| `tools/addfunc.py` | registra uma função nova a partir do endereço |
+| `tools/check.py` | compila com o `pspsnc` e compara com o EBOOT original |
+| `tools/scan.py` | corta o `.text` em funções e classifica (A–E); lista candidatas |
+| `tools/progress.py` | % casado em bytes e em funções, total e por classe |
+| `assets/` | **seu** `ULUS10490_EBOOT.BIN` (não vai para o git) |
+
+As 7 funções iniciais (`src/`) são as que já bateram 100% no decomp.me.
+
+## Preparar (uma vez)
+
+1. No PowerShell do Windows: `wsl --install -d Ubuntu`, reinicie e crie o usuário.
+2. Dentro do Ubuntu (WSL), na pasta deste projeto: `./setup.sh`
+3. Copie o EBOOT descriptografado (3.692.496 bytes) para `assets/`. Do PPSSPP:
+   `/mnt/c/Users/iiiza/Documents/PPSSPP/PSP/SYSTEM/DUMP/ULUS10490_EBOOT.BIN`
+4. Edite `config.env` e aponte `PSPSNC` para o `pspsnc.exe` (ex.: `/mnt/c/ferramentas/pspsnc/pspsnc.exe`).
+5. Teste: `source .venv/bin/activate && python tools/check.py`
+   Esperado: as 7 funções com `100.00%  OK`.
+
+## De onde vem o `pspsnc`
+
+O SN é software proprietário (SN Systems) e **não vem neste projeto**. O decomp.me o distribui
+no repositório `decompme/compilers` (`values.yaml`, entrada `pspsnc_1.2.7503.0`):
+`https://github.com/decompme/compilers/releases/download/compilers/pspsnc_1.2.7503.0.tar.gz`
+(6.823.980 bytes; traz o toolchain SN para PSP: `pspsnc.exe`, `pspcfe.exe`, `pspas.exe`, DLLs...).
+Extraia numa pasta do Windows (ex.: `C:\ferramentas\pspsnc\`) e aponte `PSPSNC` para ela. O
+decomp.me chama `pspsnc.exe -c -td=. FLAGS -o saída entrada`; a linha do `check.py` funciona sem o `-td`.
+
+Sem compilador local, dá para continuar casando funções no decomp.me (Options → flags `-O2 -g`)
+e trazer o C para `src/`; o `check.py --obj arquivo.o` também aceita um `.o` pronto.
+
+## Fluxo de trabalho
+
+```bash
+python tools/addfunc.py 08A8D7B0        # cria asm/ e src/ e registra em funcs.txt
+# edite src/func_08A8D7B0.c
+python tools/check.py func_08A8D7B0     # compila e compara
+python tools/check.py -d func_08A8D7B0  # mostra o diff lado a lado
+python tools/check.py                   # confere todas
+python tools/progress.py                # progresso (recompila só o que mudou)
+python tools/scan.py --list A --max 0x30   # próximas candidatas: folhas pequenas
+```
+
+O `check.py` guarda os resultados em `build/status.json`; o `progress.py` reaproveita os que
+ainda valem (mesmo hash do `.c` e do `include/`) e recompila o resto. `--offline` não compila nada.
+
+Num clone novo o `asm/` não vem (é código do jogo). Para regenerar:
+`while read n a t; do python tools/addfunc.py $a $t; done < funcs.txt`
+
+`addfunc.py` estima o tamanho pelo primeiro `jr $ra` que não fique antes de um desvio. Funções com
+tail call (`j` para fora) ou jump table podem precisar do tamanho manual: `addfunc.py ENDEREÇO TAMANHO_HEX`.
+
+## Dicas de matching (SNC)
+
+- Delay slot com `nop` onde você esperava uma instrução: confira se está compilando com `-g`.
+- Registradores reaproveitados (`$a2` como endereço e condição) impedem o compilador de mover a
+  instrução para o delay slot; isso ajuda a adivinhar a forma original do C.
+- Loops com contador `u8` geram `andi ..., 0xff` a cada passo.
+- Funções que devolvem 0/1 com desvio (`beqz; b; ori $v0,1; move $v0,$zero`) vêm de retorno precoce:
+  `if (x) return 1; return 0;`. Já `return x != 0;` e o ternário viram `sltu`/`bnel`. A ordem do teste
+  importa: `bnez` para o caminho do 1 sai de `if (x == 0) return 0; return 1;`.
+- `andi ..., 0xff` repetido antes de um `sb`, ou um offset que não foi dobrado (`addiu base, 0x1420`
+  seguido de `sb 0x18(...)`), costuma indicar uma função `static __inline` com parâmetro `u8`.
+- Alocação de registradores diferente com tudo o mais igual: tente um setter `static __inline`
+  (ex.: globais) ou uma variável local para a constante/índice (com `-g`, ela muda a ordem e
+  impede que `count - 1` seja dobrado no offset).
+- `switch` com casos esparsos sai como uma árvore de `slti`/`beql`, não como jump table.
+- Os campos de struct vêm do assembly (`lhu 0x1c($a0)` = `u16` no offset 0x1C); use `pad[]` para o resto.
+
+## Limites conhecidos
+
+- Só a parte `.text` principal do EBOOT está mapeada. As 166 overlays (`.overlays`) são carregadas
+  separadamente e ficam para depois.
+- O binário não tem símbolos; os nomes `func_ENDEREÇO` são provisórios.
+- Relocações (`jal`, `lui/addiu` de endereços) são ignoradas na comparação, pois o `.o` ainda não foi ligado.
+- Este repositório não deve conter o EBOOT nem o compilador; cada pessoa usa os seus.

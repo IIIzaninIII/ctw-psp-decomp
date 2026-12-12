@@ -1,0 +1,10 @@
+# Nunca versionar o binário do jogo nem o compilador: cada pessoa usa o seu.
+assets/*
+!assets/.gitkeep
+build/
+config.env
+.venv/
+__pycache__/
+
+# Gerado do EBOOT pelo addfunc.py (é código do jogo): cada pessoa regenera o seu.
+asm/

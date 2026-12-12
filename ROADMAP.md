@@ -1,0 +1,128 @@
+# Roadmap
+
+Retrato em 2026-12-12 e plano por fases. Os números vêm de uma varredura do `.text` do EBOOT que
+corta as funções em cada `jr $ra`; é uma aproximação (tail calls e jump tables distorcem alguns
+limites), boa para planejar, não para medir progresso oficial.
+
+## Onde estamos
+
+| Item | Valor |
+|---|---|
+| `.text` principal | `0x08804040`–`0x08B34E1C`, 3,35 MB |
+| Funções estimadas | ~12.100 |
+| Casadas (100%) | 23 (944 bytes, 0,028%; `tools/progress.py`) |
+| Compilador local | `pspsnc` 1.2.7503.0 funcionando via WSL (`check.py`) |
+| Overlays | 166, ainda não mapeadas |
+
+Distribuição do `.text` por tipo de função:
+
+| Classe | Funções | Bytes | % do `.text` |
+|---|---:|---:|---:|
+| A. Folhas sem pilha, sem chamadas, sem FPU | 2.810 | 116 KB | 3,5% |
+| B. Folhas com FPU | 74 | 26 KB | 0,8% |
+| C. Pequenas (≤ 0x80) com chamadas | 4.249 | 297 KB | 8,9% |
+| D. Médias (≤ 0x200) | 3.491 | 906 KB | 27,1% |
+| E. Grandes (> 0x200) | 1.487 | 2.001 KB | 59,8% |
+
+Leitura: metade das funções são pequenas (A+C), mas 60% do código está nas grandes. Contar
+funções casadas engana; o progresso deve ser medido em bytes.
+
+### O que já sabemos do jogo
+
+- **É C++**: há `a pure virtual function was called` e caminhos `.cpp` no binário. Espere métodos
+  com `this` em `$a0`, vtables em `.data`/`.rodata`, construtores que devolvem `this` (como
+  `func_08A8D7A8`) e muitos `inline` (os setters inline que fizeram 4 funções baterem).
+- **Bibliotecas de terceiros embutidas**: TinyXML (`Source/Engine/TinyXML/tinyxml.cpp`, código
+  aberto) e GameSpy (`DEV3RDPARTY/GameSpy/GP/gpiBuddy.c`). Com o fonte público, essas partes
+  podem ser casadas bem mais rápido.
+- Pastas do código original: `Source/Engine/...`, `Source/Engine/Network/...`.
+
+## Fases
+
+### Fase 0: infraestrutura (antes de escalar)
+
+Sem isso, o progresso não é mensurável nem seguro.
+
+1. **Controle de versão**: `git init`, conferir o `.gitignore` (nunca `assets/`, EBOOT,
+   `config.env`, compilador) e fazer o primeiro commit.
+2. **`tools/scan.py`**: trazer o scanner do scratchpad para o repositório, gerando uma lista de
+   candidatas por classe (A–E) e tamanho.
+3. **`tools/progress.py`**: % casado em bytes e em funções, total e por classe.
+4. **Mapa de funções confiável**: refinar os limites (alvos de `jal` marcam inícios de função;
+   isso corrige tail calls e funções coladas) e gravar em `funcs_all.txt` no repositório.
+5. **Investigar o C++ no `pspsnc`**: como compilar `.cpp` (extensão ou flag), se o `check.py`
+   acha o símbolo pelo nome mangled e se métodos/`this` batem. Casar um construtor e um método
+   como prova.
+6. **`include/` compartilhado**: começar a juntar structs que se repetem entre funções, em vez de
+   declarar uma struct por arquivo.
+
+Critério de saída: `progress.py` funciona, há commits, e ao menos uma função compilada como C++ bate.
+
+### Fase 1: folhas (classe A), 2.810 funções, 3,5%
+
+O ciclo desta sessão: 16 funções, 9 delas precisando de 2 a 4 variações. Os padrões aprendidos
+estão nas "Dicas de matching" do README.
+
+- Trabalhar em lotes de 20–30 por região de endereço (funções vizinhas costumam ser da mesma
+  classe/arquivo, e as structs se repetem).
+- Agrupar as quase idênticas (ex.: `func_08867CD8` e `func_088935EC` só mudam a constante).
+- Dar nomes provisórios às structs mais frequentes à medida que aparecerem.
+
+Critério de saída: ≥ 90% da classe A casada; structs principais em `include/`.
+
+### Fase 2: pequenas com chamadas (classes B e C), 4.323 funções, 9,7%
+
+- Exige protótipos das funções chamadas: manter um `include/funcs.h` com as assinaturas inferidas
+  (as relocações de `jal` já são ignoradas pelo `check.py`, então o nome do alvo não precisa existir).
+- **Dar nomes reais aos stubs do SDK da PSP** (`sceKernel*`, `sceGu*`, `sceIo*`...) pelos NIDs da
+  tabela de imports. É o jeito mais barato de ganhar nomes de verdade e entender o que cada função
+  chamadora faz.
+- Identificar a **libc do SN** (`memcpy`, `strlen`, `sprintf`...) e marcá-la como biblioteca, sem
+  decompilar.
+- Folhas com FPU: testar como o `pspsnc` gera `lwc1`/`mul.s` e se há VFPU (instruções da
+  unidade vetorial da PSP), que podem exigir intrínsecos ou asm.
+
+### Fase 3: subsistemas e bibliotecas conhecidas
+
+- **TinyXML**: localizar as funções pelas strings de erro/assert e casar a partir do fonte
+  público (versão a identificar).
+- **GameSpy**: mesma abordagem, se a versão do SDK for achada.
+- Começar a separar funções por arquivo de origem (`src/engine/tinyxml/...`), seguindo os
+  caminhos encontrados no binário.
+
+### Fase 4: médias e grandes (classes D e E), ~87% do código
+
+- **Jump tables**: o `check.py` precisa entender relocações em `.rodata` e o `addfunc.py`, o tamanho
+  real dessas funções.
+- **Dados**: mapear `.rodata` (86 KB), `.data` (212 KB) e `.bss` para nomear globais (hoje
+  `D_ENDEREÇO`) e reconstruir vtables.
+- Funções enormes (a maior tem 0x6048 bytes em `0x08AEF2A4`): avaliar caso a caso, aceitar
+  `NONMATCHING` temporário com a meta de voltar depois.
+
+### Fase 5: overlays (166)
+
+- Extrair e mapear cada overlay (endereço de carga, tamanho) e estender `addfunc.py`/`check.py`.
+- Priorizar as que compartilham structs com o `.text` principal.
+
+### Fase 6 (longo prazo): rebuild
+
+- Ligar os `.o` com `pspld` e reconstruir um EBOOT idêntico, byte a byte.
+- Exige todas as seções, ordem de ligação dos arquivos e dados casados. Só faz sentido quando
+  a maior parte do código estiver casada.
+
+## Próximos passos concretos
+
+1. ~~Fase 0, itens 1 a 3 (git, `scan.py`, `progress.py`)~~: feito em 2026-12-12.
+2. Fase 0, item 5 (C++): é a maior incerteza técnica; muda a forma de escrever todo o resto.
+3. Próximo lote de 20–30 folhas (classe A).
+
+## Riscos e perguntas em aberto
+
+- **C++ no `pspsnc`**: nome mangled, `this`, inline de métodos e vtables podem exigir ajustes no
+  `check.py`.
+- **VFPU**: se o jogo usar a unidade vetorial em código de física/render, essas funções podem
+  não ter C equivalente direto.
+- **Versão das bibliotecas** (TinyXML, GameSpy, libc do SN): sem a versão exata, o atalho da
+  Fase 3 perde força.
+- **Limites de função**: a estimativa atual vem de `jr $ra` e erra com tail calls; o item 4 da
+  Fase 0 corrige.
