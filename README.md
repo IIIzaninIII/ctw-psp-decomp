@@ -14,17 +14,17 @@ _Updated 2026-12-12 with `tools/progress.py --readme`. Counts game code only (GC
 
 | | Progress | |
 |---|---|---:|
-| **Code bytes** | `▍░░░░░░░░░░░░░░░░░░░░░░░░` **1.82%** | 58,712 of 3,222,044 |
-| **Functions** | `████▉░░░░░░░░░░░░░░░░░░░░` **19.93%** | 2,396 of 12,021 |
+| **Code bytes** | `▍░░░░░░░░░░░░░░░░░░░░░░░░` **1.86%** | 60,008 of 3,222,044 |
+| **Functions** | `████▉░░░░░░░░░░░░░░░░░░░░` **20.00%** | 2,404 of 12,021 |
 
 ### By function class
 
 | Class | Functions | Bytes |
 |---|---|---|
-| A. Leaves (no stack, calls or FPU) | `███████▌░░░░░░░` 50.4% (1,406/2,789) | `██▍░░░░░░░░░░░░` 16.1% |
+| A. Leaves (no stack, calls or FPU) | `███████▌░░░░░░░` 50.4% (1,407/2,789) | `██▍░░░░░░░░░░░░` 16.1% |
 | B. Leaves with FPU/VFPU | `█▋░░░░░░░░░░░░░` 11.4% (8/70) | `░░░░░░░░░░░░░░░` 0.4% |
-| C. Small (≤ 0x80) with calls | `███▍░░░░░░░░░░░` 23.2% (980/4,218) | `██░░░░░░░░░░░░░` 13.6% |
-| D. Medium (≤ 0x200) | `░░░░░░░░░░░░░░░` 0.1% (2/3,479) | `░░░░░░░░░░░░░░░` 0.0% |
+| C. Small (≤ 0x80) with calls | `███▍░░░░░░░░░░░` 23.3% (983/4,218) | `██░░░░░░░░░░░░░` 13.7% |
+| D. Medium (≤ 0x200) | `░░░░░░░░░░░░░░░` 0.2% (6/3,479) | `░░░░░░░░░░░░░░░` 0.1% |
 | E. Large (> 0x200) | `░░░░░░░░░░░░░░░` 0.0% (0/1,465) | `░░░░░░░░░░░░░░░` 0.0% |
 
 ### [Roadmap](ROADMAP.md) phases
@@ -33,9 +33,9 @@ _Updated 2026-12-12 with `tools/progress.py --readme`. Counts game code only (GC
 |---|---|
 | 0. Infrastructure (git, function map, progress, C++, shared headers) | ✅ done |
 | 1. Leaves (class A) | 🔄 in progress (50.4% of functions, 16.1% of bytes) |
-| 2. Small functions with calls (classes B and C) | 🔄 in progress (23.0% of functions, 12.9% of bytes) |
+| 2. Small functions with calls (classes B and C) | 🔄 in progress (23.1% of functions, 13.0% of bytes) |
 | 3. Known libraries (TinyXML, GameSpy) | ⏳ not started |
-| 4. Medium and large functions (classes D and E) | 🔄 in progress (0.0% of functions, 0.0% of bytes) |
+| 4. Medium and large functions (classes D and E) | 🔄 in progress (0.1% of functions, 0.0% of bytes) |
 | 5. Overlays (166) | ⏳ not started |
 | 6. Byte-identical EBOOT rebuild | ⏳ not started |
 <!-- progresso:fim -->
@@ -163,6 +163,18 @@ the same flags.
   its own vtable; a base whose destructor is out-of-line is called with flag 0, a *member* whose
   destructor is out-of-line with flag 2. Counting the null checks gives the inheritance depth
   (`src/func_08A35EB4.cpp` inlines five levels).
+- **Calls**: arguments 5–8 go in `$t0`–`$t3`. A function returning a class by value gets the
+  result's address in `$a0`, *before* `this`; when `this` is in `$a0` and the destination in `$a1`,
+  it is an out-parameter filled by an inline function (placement `new` would add a null check;
+  see `src/func_08A35F9C.cpp`). Member-function pointers are 8 bytes
+  `{s16 delta; s16 virtual_index; fn}`; copying one to a local is what puts it on the stack.
+- **Driver defaults**: `-Xc=cp-rtti-exceptions` (C++ without RTTI or exceptions), which matches
+  the game; enabling exceptions adds handling code everywhere.
+- Even the order of the operands of `==` can matter (`src/func_08A364B0.cpp`).
+- **Open problem**: `new Slot(this)` (`include/task.h`) compiles with the result's 0 and every
+  live value kept in `$s` registers, while the game keeps them in stack slots across the pool
+  call (`src/func_08A36288.cpp` is the smallest case). It blocks every constructor of an `Owned`
+  class.
 - **Where things are**: vtables are in `.linkonce.d` (0x08B360D8–0x08B3C7F8) for classes without
   a key function, and in `.data` for the others. The game's `linkonce.t` (inline methods and
   implicit destructors) is the end of `.text`, from 0x08B19874 on; slot 0 of each vtable is the

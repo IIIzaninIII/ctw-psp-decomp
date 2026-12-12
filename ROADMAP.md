@@ -141,10 +141,19 @@ Exit criterion: ≥ 90% of class A matched; main structs in `include/`.
    functions in all, 100%. The EDG layout and destructor rules are in the README.
    `func_08B29DD0` (destructor with member objects) is NONMATCHING at 41.8%: see its comment.
 
+10. Batch 6, the `Task` family: `include/task.h` with the whole hierarchy (`Ref`/`Slot`
+    handles, `Owned`, `Linked`, `Task`, `Dispatcher`, `TaskGroup`), 8 more functions at 100%
+    (handler registration and dispatch through member-function pointers, constructors with 6
+    arguments). The constructors that create a `Slot` (`func_08A35DBC`, `func_08A361B4`,
+    `func_08A36288`) are NONMATCHING because of one register-allocation problem, described in
+    the README as an open problem.
+
 ## Next steps
 
 - Keep going by class: the vtables give each class's methods (slot 0 = destructor), so work one
-  family at a time and move its classes to `include/<class>.h` (`Task` is the first candidate).
+  family at a time and move its classes to `include/<class>.h`. Next: the ~70 `Task`
+  subclasses' own virtual methods (their vtables are listed by the script in batch 5).
+- Solve the `new Slot(this)` problem (README, open problem): it unblocks every `Owned` class.
 - The only libc is `0x08B10000`–`0x08B14CE4` (SN: `abs`, `rand`, `memset`, `memcpy`…), followed
   by the GCC libraries (class L); mark it as a library rather than decompile it.
 
