@@ -27,11 +27,11 @@ import scan  # noqa: E402
 
 
 NOMES_CLASSE = {
-    "A": "A. Folhas (sem pilha, chamadas nem FPU)",
-    "B": "B. Folhas com FPU/VFPU",
-    "C": "C. Pequenas (≤ 0x80) com chamadas",
-    "D": "D. Médias (≤ 0x200)",
-    "E": "E. Grandes (> 0x200)",
+    "A": "A. Leaves (no stack, calls or FPU)",
+    "B": "B. Leaves with FPU/VFPU",
+    "C": "C. Small (≤ 0x80) with calls",
+    "D": "D. Medium (≤ 0x200)",
+    "E": "E. Large (> 0x200)",
 }
 INICIO, FIM = "<!-- progresso:inicio -->", "<!-- progresso:fim -->"
 
@@ -46,9 +46,8 @@ def barra(p, largura=25):
 
 
 def br(n, casas=None):
-    """Número no formato brasileiro: 1.936 / 16,1."""
-    s = f"{n:,.{casas}f}" if casas is not None else f"{n:,}"
-    return s.replace(",", "X").replace(".", ",").replace("X", ".")
+    """Número no formato do README (inglês): 1,936 / 16.1."""
+    return f"{n:,.{casas}f}" if casas is not None else f"{n:,}"
 
 
 def secao_readme(linhas, tot):
@@ -61,34 +60,34 @@ def secao_readme(linhas, tot):
         p = pct(sum(linhas[x]["ok_bytes"] for x in c), sum(linhas[x]["bytes"] for x in c))
         f = pct(sum(linhas[x]["ok_funcs"] for x in c), sum(linhas[x]["funcs"] for x in c))
         if f == 0:
-            return "⏳ não começou"
+            return "⏳ not started"
         if f >= 100:
-            return "✅ concluída"
-        return f"🔄 em andamento ({br(f, 1)}% das funções, {br(p, 1)}% dos bytes)"
+            return "✅ done"
+        return f"🔄 in progress ({br(f, 1)}% of functions, {br(p, 1)}% of bytes)"
 
     pb, pf = pct(tot["ok_bytes"], tot["bytes"]), pct(tot["ok_funcs"], tot["funcs"])
-    out = [INICIO, "## Progresso", "",
-           f"_Atualizado em {datetime.date.today():%d/%m/%Y} com `tools/progress.py --readme`. "
-           "Conta só o código do jogo (sem as bibliotecas GCC, classe L)._", "",
-           "| | Progresso | |", "|---|---|---:|",
-           f"| **Bytes de código** | `{barra(pb)}` **{br(pb, 2)}%** | {br(tot['ok_bytes'])} de {br(tot['bytes'])} |",
-           f"| **Funções** | `{barra(pf)}` **{br(pf, 2)}%** | {br(tot['ok_funcs'])} de {br(tot['funcs'])} |",
-           "", "### Por classe de função", "",
-           "| Classe | Funções | Bytes |", "|---|---|---|"]
+    out = [INICIO, "## Progress", "",
+           f"_Updated {datetime.date.today():%Y-%m-%d} with `tools/progress.py --readme`. "
+           "Counts game code only (GCC libraries, class L, excluded)._", "",
+           "| | Progress | |", "|---|---|---:|",
+           f"| **Code bytes** | `{barra(pb)}` **{br(pb, 2)}%** | {br(tot['ok_bytes'])} of {br(tot['bytes'])} |",
+           f"| **Functions** | `{barra(pf)}` **{br(pf, 2)}%** | {br(tot['ok_funcs'])} of {br(tot['funcs'])} |",
+           "", "### By function class", "",
+           "| Class | Functions | Bytes |", "|---|---|---|"]
     for c in scan.CLASSES_META:
         l = linhas[c]
         a, b = pct(l["ok_funcs"], l["funcs"]), pct(l["ok_bytes"], l["bytes"])
         out.append(f"| {NOMES_CLASSE[c]} | `{barra(a, 15)}` {br(a, 1)}% ({br(l['ok_funcs'])}/{br(l['funcs'])})"
                    f" | `{barra(b, 15)}` {br(b, 1)}% |")
-    out += ["", "### Fases do [roadmap](ROADMAP.md)", "",
-            "| Fase | Status |", "|---|---|",
-            "| 0. Infraestrutura (git, mapa de funções, progresso, C++) | ✅ concluída |",
-            f"| 1. Folhas (classe A) | {status('A')} |",
-            f"| 2. Pequenas com chamadas (classes B e C) | {status('BC')} |",
-            "| 3. Bibliotecas conhecidas (TinyXML, GameSpy) | ⏳ não começou |",
-            f"| 4. Médias e grandes (classes D e E) | {status('DE')} |",
-            "| 5. Overlays (166) | ⏳ não começou |",
-            "| 6. Rebuild do EBOOT idêntico | ⏳ não começou |",
+    out += ["", "### [Roadmap](ROADMAP.md) phases", "",
+            "| Phase | Status |", "|---|---|",
+            "| 0. Infrastructure (git, function map, progress, C++) | ✅ done |",
+            f"| 1. Leaves (class A) | {status('A')} |",
+            f"| 2. Small functions with calls (classes B and C) | {status('BC')} |",
+            "| 3. Known libraries (TinyXML, GameSpy) | ⏳ not started |",
+            f"| 4. Medium and large functions (classes D and E) | {status('DE')} |",
+            "| 5. Overlays (166) | ⏳ not started |",
+            "| 6. Byte-identical EBOOT rebuild | ⏳ not started |",
             FIM]
     return "\n".join(out)
 

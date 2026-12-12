@@ -1,12 +1,12 @@
-# Instruções para o Claude Code neste projeto
+# Instructions for Claude Code in this project
 
-Projeto de decompilação matching do GTA: Chinatown Wars (PSP, EUA). Leia o README antes de começar.
+Matching decompilation of GTA: Chinatown Wars (PSP, US). Read the README before starting.
 
-- Compilador: SN `pspsnc` 1.2.7503.0, flags `-O2 -g` (o `-g` é obrigatório para bater o delay slot).
-- Ciclo: `python tools/addfunc.py ENDEREÇO` → escrever `src/func_ENDEREÇO.c` → `python tools/check.py func_ENDEREÇO`.
-- Meta de cada função: `100.00%  OK`. Use `check.py -d` para ver o diff.
-- Comece por funções-folha e curtas. Deixe tail calls, jump tables e as overlays para depois.
-- Antes de repetir tentativas parecidas, mude a forma do C (tipo do contador, estrutura do loop, ordem
-  das condições) em vez de só reescrever a mesma ideia.
-- Nunca faça commit de `assets/`, do EBOOT, de `config.env` ou do compilador.
-- Não use scripts que automatizem o site decomp.me; se precisar dele, peça ao usuário.
+- Compiler: SN `pspsnc` 1.2.7503.0, flags `-O2 -g` (`-g` is required to match the delay slots).
+- Cycle: `python tools/addfunc.py ADDRESS` → write `src/func_ADDRESS.c` → `python tools/check.py func_ADDRESS`.
+- Goal for each function: `100.00%  OK`. Use `check.py -d` to see the diff.
+- Start with short leaf functions. Leave tail calls, jump tables and the overlays for later.
+- Before repeating similar attempts, change the shape of the C (counter type, loop structure,
+  order of conditions) instead of just rewriting the same idea.
+- Never commit `assets/`, the EBOOT, `config.env` or the compiler.
+- Do not use scripts that automate the decomp.me website; if it's needed, ask the user.

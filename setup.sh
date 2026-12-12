@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Prepara o ambiente no WSL (Ubuntu). Rode uma vez: ./setup.sh
+# Sets up the environment on WSL (Ubuntu). Run once: ./setup.sh
 set -euo pipefail
 cd "$(dirname "$0")"
 
@@ -15,7 +15,7 @@ mkdir -p assets build
 touch assets/.gitkeep
 
 echo
-echo "Pronto. Falta:"
-echo "  1. copiar o ULUS10490_EBOOT.BIN para assets/"
-echo "  2. editar config.env e apontar PSPSNC para o pspsnc.exe"
+echo "Done. Still to do:"
+echo "  1. copy ULUS10490_EBOOT.BIN to assets/"
+echo "  2. edit config.env and point PSPSNC to pspsnc.exe"
 echo "  3. source .venv/bin/activate && python tools/check.py"
