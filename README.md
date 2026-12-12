@@ -82,6 +82,27 @@ tail call (`j` para fora) ou jump table podem precisar do tamanho manual: `addfu
 - `switch` com casos esparsos sai como uma árvore de `slti`/`beql`, não como jump table.
 - Os campos de struct vêm do assembly (`lhu 0x1c($a0)` = `u16` no offset 0x1C); use `pad[]` para o resto.
 
+## C++ (o jogo é C++)
+
+Basta usar a extensão `.cpp`: `src/func_ENDEREÇO.cpp` tem prioridade sobre o `.c` e compila
+com as mesmas flags. Já batem como C++ um construtor (`func_08A8D7A8`) e dois métodos que
+chamam virtuais (`func_0883DDAC`, `func_0886F2B4`).
+
+- **Nome do símbolo**: o SN usa o mangling antigo do EDG/cfront (`State::State()` vira
+  `__0oFStatectv`, `Foo::Bar()` vira `__0fDFooDBarv`). O `check.py` acha a função sozinho se
+  ela for a única global do `.text` do `.o` (ou a única cujo nome contém `func_ENDEREÇO`). Se
+  não, ponha `// SYMBOL: nome_mangled` no fonte.
+- **Construtor** devolve `this` (`move $v0, $a0` no fim) e não tem parâmetro extra.
+- **Destrutor** recebe um flag em `$a1` (bit 0 = chamar `operator delete`) e testa `this != 0`.
+- **vptr depois dos dados** (estilo cfront): numa classe com membros `int x;` e virtuais, o
+  vptr fica no offset 4, não no 0. Na classe derivada, os novos membros vêm depois dele.
+- **vtable**: cabeçalho de 8 bytes e entradas de 8 bytes `{s16 delta_this; s16; void* fn}`.
+  Virtual nº `i` (na ordem de declaração) fica em `vtable + 8 + 8*i`. Chamada virtual:
+  `lw vptr; addiu +slot; lh delta; lw fn; jalr fn; addu $a0, $a0, delta` (950 no EBOOT).
+  Para casar, declare `i` virtuais quaisquer antes do certo (veja `src/func_0883DDAC.cpp`).
+- vtables e funções implícitas vão para `.gnu.linkonce.d`/`.gnu.linkonce.t`; o `.linkonce.d`
+  do EBOOT (0x6720 bytes) deve ser onde estão as vtables do jogo.
+
 ## Limites conhecidos
 
 - Só a parte `.text` principal do EBOOT está mapeada. As 166 overlays (`.overlays`) são carregadas

@@ -10,7 +10,7 @@ limites), boa para planejar, não para medir progresso oficial.
 |---|---|
 | `.text` principal | `0x08804040`–`0x08B34E1C`, 3,35 MB |
 | Funções estimadas | ~12.100 |
-| Casadas (100%) | 23 (944 bytes, 0,028%; `tools/progress.py`) |
+| Casadas (100%) | 25 (1.036 bytes, 0,031%; `tools/progress.py`) |
 | Compilador local | `pspsnc` 1.2.7503.0 funcionando via WSL (`check.py`) |
 | Overlays | 166, ainda não mapeadas |
 
@@ -113,13 +113,14 @@ Critério de saída: ≥ 90% da classe A casada; structs principais em `include/
 ## Próximos passos concretos
 
 1. ~~Fase 0, itens 1 a 3 (git, `scan.py`, `progress.py`)~~: feito em 2026-12-12.
-2. Fase 0, item 5 (C++): é a maior incerteza técnica; muda a forma de escrever todo o resto.
+2. ~~Fase 0, item 5 (C++)~~: feito em 2026-12-12; ABI e convenções no README (seção C++).
+   `func_08818FE8` (chamada virtual via `$a1`) ficou em 8,33%: ver comentário no fonte.
 3. Próximo lote de 20–30 folhas (classe A).
 
 ## Riscos e perguntas em aberto
 
-- **C++ no `pspsnc`**: nome mangled, `this`, inline de métodos e vtables podem exigir ajustes no
-  `check.py`.
+- ~~**C++ no `pspsnc`**~~: resolvido (README, seção C++). Falta ver herança múltipla/virtual
+  e exceções/RTTI, se aparecerem.
 - **VFPU**: se o jogo usar a unidade vetorial em código de física/render, essas funções podem
   não ter C equivalente direto.
 - **Versão das bibliotecas** (TinyXML, GameSpy, libc do SN): sem a versão exata, o atalho da

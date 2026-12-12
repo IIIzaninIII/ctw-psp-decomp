@@ -9,18 +9,26 @@ Uso:
 
 Relocações (jal, lui/addiu de endereços) são ignoradas na comparação, porque o
 linker ainda não resolveu esses valores no .o.
+
+C++: se existir src/<função>.cpp, ele é usado no lugar do .c. Como o nome no .o vem
+mangled (ex.: __0oFStatectv), o símbolo é escolhido assim:
+  1. uma linha '// SYMBOL: nome_mangled' no fonte, se houver;
+  2. o símbolo <função> (C ou extern "C");
+  3. a única função global da seção .text cujo nome mangled contém <função>;
+  4. a única função global da seção .text (static e .gnu.linkonce.* não contam).
 """
 import argparse
 import hashlib
 import json
 import os
+import re
 import shlex
 import struct
 import subprocess
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from common import ROOT, Eboot, disasm_lines, load_config, load_funcs  # noqa: E402
+from common import ROOT, Eboot, disasm_lines, load_config, load_funcs, src_path  # noqa: E402
 from elftools.elf.elffile import ELFFile  # noqa: E402
 
 R_MIPS_26 = 4
@@ -38,7 +46,7 @@ def compilar(cfg, name):
     cc = cfg["PSPSNC"]
     if not cc:
         sys.exit("PSPSNC não definido. Edite config.env (veja config.env.example).")
-    src = os.path.join(ROOT, "src", name + ".c")
+    src = src_path(name)
     obj = os.path.join(ROOT, "build", name + ".o")
     inc = os.path.join(ROOT, "include")
     os.makedirs(os.path.dirname(obj), exist_ok=True)
@@ -63,13 +71,27 @@ def extrair(obj, name, tamanho):
     elf = ELFFile(open(obj, "rb"))
     symtab = elf.get_section_by_name(".symtab")
     sym = None
-    for cand in (name, "_" + name):
+    m = re.search(r"//\s*SYMBOL:\s*(\S+)", open(src_path(name), encoding="utf-8").read())
+    cands = [m.group(1)] if m else [name, "_" + name]
+    for cand in cands:
         achados = symtab.get_symbol_by_name(cand)
         if achados:
             sym = achados[0]
             break
+    if sym is None and not m:
+        funcs = [s for s in symtab.iter_symbols()
+                 if s["st_info"]["type"] == "STT_FUNC" and s["st_info"]["bind"] != "STB_LOCAL"
+                 and isinstance(s["st_shndx"], int) and elf.get_section(s["st_shndx"]).name == ".text"]
+        com_nome = [s for s in funcs if name in s.name]  # ex.: __0FNfunc_08818FE8iP...
+        if len(com_nome) == 1:
+            funcs = com_nome
+        if len(funcs) == 1:
+            sym = funcs[0]
+        elif funcs:
+            sys.exit(f"{name}: várias funções no .o ({', '.join(s.name for s in funcs)}); "
+                     "indique a certa com '// SYMBOL: nome' no fonte")
     if sym is None:
-        sys.exit(f"símbolo {name} não encontrado em {obj} (a função tem outro nome?)")
+        sys.exit(f"símbolo {cands[0]} não encontrado em {obj} (a função tem outro nome?)")
     sec = elf.get_section(sym["st_shndx"])
     ini = sym["st_value"]
     dados = sec.data()[ini:ini + tamanho]
@@ -118,7 +140,7 @@ STATUS = os.path.join(ROOT, "build", "status.json")
 def src_hash(name):
     """Hash do C da função e dos headers: muda quando algo que afeta a compilação muda."""
     h = hashlib.sha1()
-    paths = [os.path.join(ROOT, "src", name + ".c")]
+    paths = [src_path(name)]
     inc = os.path.join(ROOT, "include")
     if os.path.isdir(inc):
         paths += sorted(os.path.join(inc, f) for f in os.listdir(inc))

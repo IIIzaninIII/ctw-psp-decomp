@@ -77,7 +77,7 @@ def main():
     os.makedirs(os.path.join(ROOT, "asm"), exist_ok=True)
     open(os.path.join(ROOT, "asm", name + ".s"), "w", encoding="utf-8").write(asm_text(name, va, code))
     src = os.path.join(ROOT, "src", name + ".c")
-    if not os.path.exists(src):
+    if not os.path.exists(src) and not os.path.exists(src[:-2] + ".cpp"):
         os.makedirs(os.path.dirname(src), exist_ok=True)
         open(src, "w", encoding="utf-8").write(
             f'#include "types.h"\n\n// TODO: escrever o C que gera asm/{name}.s\nvoid {name}(void) {{\n}}\n')

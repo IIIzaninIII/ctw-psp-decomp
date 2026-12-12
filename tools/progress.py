@@ -18,7 +18,7 @@ import struct
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from common import ROOT, Eboot, load_config, load_funcs  # noqa: E402
+from common import Eboot, load_config, load_funcs, src_path  # noqa: E402
 import check  # noqa: E402
 import scan  # noqa: E402
 
@@ -39,7 +39,7 @@ def main():
     eb = None
     casadas, pendentes, desatualizadas, fora_do_scan = [], [], [], []
     for name, va, size in funcs:
-        if not os.path.exists(os.path.join(ROOT, "src", name + ".c")):
+        if not os.path.exists(src_path(name)):
             pendentes.append(name)
             continue
         h = check.src_hash(name)

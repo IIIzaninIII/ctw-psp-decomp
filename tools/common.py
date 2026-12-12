@@ -59,6 +59,12 @@ def md():
     return m
 
 
+def src_path(name):
+    """src/<nome>.cpp se existir (C++), senão src/<nome>.c (mesmo que ainda não exista)."""
+    cpp = os.path.join(ROOT, "src", name + ".cpp")
+    return cpp if os.path.exists(cpp) else os.path.join(ROOT, "src", name + ".c")
+
+
 def load_funcs():
     """funcs.txt: 'nome endereço_hex tamanho_hex' por linha."""
     funcs = []
