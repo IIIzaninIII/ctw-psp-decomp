@@ -27,6 +27,7 @@ from common import ROOT, Eboot, disasm_lines, load_config, load_funcs  # noqa: E
 import scan  # noqa: E402
 
 LIBC_INICIO = 0x08B10000
+LIBC_FIM = 0x08B19874     # depois da libc e das bibliotecas GCC vem o linkonce.t (métodos inline do jogo)
 
 
 def normalizar(t):
@@ -255,6 +256,19 @@ def f_dtor_trivial(o, nome):
             f"class {C} {{\npublic:\n    ~{C}();\n}};\n\n{C}::~{C}() {{\n}}\n")
 
 
+def f_dtor_derived(o, nome):
+    vt, off, base = o.hi_lo(7, 8), o.n(9, 0), o.n(11)
+    B, C = f"C_{base:08X}", f"C_{vt:08X}"
+    pad = f"    u8 pad[0x{off:X}];\n" if off else ""
+    return ("//cpp\n"
+            f"// Destrutor implícito de uma subclasse (vtable 0x{vt:08X}) sem membros próprios: grava o\n"
+            f"// vptr, chama o destrutor da base ({fn(base)}) e faz o \"delete this\" opcional.\n"
+            f"// A base é nomeada pelo endereço do destrutor dela; o vptr fica em 0x{off:X}.\n"
+            f"class {B} {{\npublic:\n{pad}    virtual ~{B}();\n}};\n\n"
+            f"class {C} : public {B} {{\npublic:\n    virtual ~{C}();\n}};\n\n"
+            f"{C}::~{C}() {{\n}}\n")
+
+
 def f_set_global_u8_inline(o, nome):
     d, off = o.hi_lo(1, 3), o.n(5, 0)
     G = f"G_{d:08X}"
@@ -390,6 +404,7 @@ FORMAS = {
     "ret_call_idx_u8": ("@08A36FA4", f_ret_call_idx_u8),
     "deref_ptr": ("@0883F7DC", f_deref_ptr),
     "dtor_trivial": ("@088623B4", f_dtor_trivial),
+    "dtor_derived": ("@08B29C90", f_dtor_derived),
     "set_global_u8_inline": ("@08A1319C", f_set_global_u8_inline),
     "call_global_a0": ("@088B15A0", f_call_global_a0),
     "s16_out": ("@08AB5FF4", f_s16_out),
@@ -426,7 +441,7 @@ def candidatas(eb):
         por_chave[chave] = k
     out = {k: [] for k in FORMAS}
     for f in scan.scan():
-        if f.addr in feitos or f.cls == "L" or f.addr >= LIBC_INICIO or f.size > 0x80:
+        if f.addr in feitos or f.cls == "L" or LIBC_INICIO <= f.addr < LIBC_FIM or f.size > 0x80:
             continue
         linhas = disasm_lines(eb.read(f.addr, f.size), f.addr)
         chave = " ; ".join(normalizar(t) for _, t in linhas)

@@ -132,12 +132,21 @@ Exit criterion: ≥ 90% of class A matched; main structs in `include/`.
    s16 vector copies (`func_08849008`) is at 90%: only two instructions swapped; read the comment
    in the source before generating the other 48.
 
+8. Phase 0 closed: every global declared once in `include/globals.h` (`tools/globals.py`).
+9. Batch 5, by C++ class: mapped the 147 vtables in `.linkonce.d` and found that the end of
+   `.text` (`0x08B19874` on) is the game's `linkonce.t`, not libc, so the generators no longer
+   skip it. Matched the destructor of `Task` (five inline levels), the base of ~70 subclasses,
+   plus two other out-of-line destructors; new shape `dtor_derived` (71 implicit subclass
+   destructors). Opening `linkonce.t` added 332 trivial and 53 shape-generated functions: 456
+   functions in all, 100%. The EDG layout and destructor rules are in the README.
+   `func_08B29DD0` (destructor with member objects) is NONMATCHING at 41.8%: see its comment.
+
 ## Next steps
 
-- The remaining shapes have few functions each, so the gain per shape is small. Most of the bytes
-  are in classes D and E: move to working by region / C++ class, function by function.
-- Skip `0x08B10000` onwards: it is SN's libc (`abs`, `rand`, `memset`, `memcpy`…), to be marked
-  as a library rather than decompiled.
+- Keep going by class: the vtables give each class's methods (slot 0 = destructor), so work one
+  family at a time and move its classes to `include/<class>.h` (`Task` is the first candidate).
+- The only libc is `0x08B10000`–`0x08B14CE4` (SN: `abs`, `rand`, `memset`, `memcpy`…), followed
+  by the GCC libraries (class L); mark it as a library rather than decompile it.
 
 ## Risks and open questions
 

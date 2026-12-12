@@ -21,6 +21,7 @@ from common import ROOT, Eboot, disasm_lines, load_config, load_funcs  # noqa: E
 import scan  # noqa: E402
 
 LIBC_INICIO = 0x08B10000
+LIBC_FIM = 0x08B19874     # depois da libc e das bibliotecas GCC vem o linkonce.t (métodos inline do jogo)
 
 LOAD = {"lw": "u32", "lbu": "u8", "lhu": "u16", "lh": "s16", "lb": "s8", "lwc1": "f32"}
 STORE = {"sw": "u32", "sb": "u8", "sh": "u16", "swc1": "f32"}
@@ -89,7 +90,7 @@ def main():
     feitos = {a for _, a, _ in load_funcs()}
     gerados, sem_padrao = [], 0
     for f in scan.scan():
-        if f.size != 8 or f.addr in feitos or f.addr >= LIBC_INICIO or f.cls == "L":
+        if f.size != 8 or f.addr in feitos or LIBC_INICIO <= f.addr < LIBC_FIM or f.cls == "L":
             continue
         linhas = disasm_lines(eb.read(f.addr, 8), f.addr)
         if re.sub(r"\s+", " ", linhas[0][1]) != "jr $ra":
