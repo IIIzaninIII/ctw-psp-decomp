@@ -21,6 +21,7 @@ O compilador do jogo é o **SN Systems `pspsnc` 1.2.7503.0**, com as flags **`-O
 | `tools/progress.py` | % casado em bytes e em funções, total e por classe |
 | `tools/mkstruct.py` | monta uma struct com `pad` a partir de `offset:tipo` (ex.: `0xAA8:s32 0xAB2:u16`) |
 | `tools/gentrivial.py` | gera o C das funções de 8 bytes (`jr $ra` + 1 instrução) |
+| `tools/genfamilies.py` | gera o C de famílias de funções com a mesma forma (wrappers, getters, flags...) |
 | `include/globals.h` | globais do `.bss` usadas por várias funções (`D_ENDEREÇO`) |
 | `assets/` | **seu** `ULUS10490_EBOOT.BIN` (não vai para o git) |
 
@@ -55,7 +56,7 @@ python tools/addfunc.py 08A8D7B0        # cria asm/ e src/ e registra em funcs.t
 # edite src/func_08A8D7B0.c
 python tools/check.py func_08A8D7B0     # compila e compara
 python tools/check.py -d func_08A8D7B0  # mostra o diff lado a lado
-python tools/check.py                   # confere todas
+python tools/check.py                   # confere todas (compila em paralelo; -j N)
 python tools/progress.py                # progresso (recompila só o que mudou)
 python tools/scan.py --list A --max 0x30   # próximas candidatas: folhas pequenas
 ```
@@ -94,6 +95,8 @@ função), estima pelo primeiro `jr $ra`; o tamanho manual continua valendo: `ad
   atribuições no corpo (`func_08A3A890`).
 - Famílias de métodos quase iguais (mesmo padrão, só muda o offset): case um de cada padrão à
   mão, depois gere o resto; foi assim com a classe `Stats` (`include/stats.h`, 68 métodos).
+- Para achar famílias no binário todo: `tools/genfamilies.py --list`. Uma forma nova entra em
+  `FORMAS` (instruções normalizadas + gerador de C); teste com `--max 3` antes de gerar todas.
 
 ## C++ (o jogo é C++)
 

@@ -40,21 +40,33 @@ def main():
 
     eb = None
     casadas, pendentes, desatualizadas, fora_do_scan = [], [], [], []
+    a_compilar, hashes = [], {}
     for name, va, size in funcs:
         if not os.path.exists(src_path(name)):
+            continue
+        hashes[name] = h = check.src_hash(name)
+        r = st.get(name)
+        if not (r and r.get("hash") == h and r.get("size") == size and not args.all):
+            a_compilar.append(name)
+    objs = {}
+    if a_compilar and not args.offline:
+        objs = check.compilar_todos(cfg, a_compilar)
+        eb = Eboot(cfg["EBOOT"])
+    for name, va, size in funcs:
+        if name not in hashes:
             pendentes.append(name)
             continue
-        h = check.src_hash(name)
-        r = st.get(name)
-        valido = r and r.get("hash") == h and r.get("size") == size and not args.all
-        if not valido:
+        if name in a_compilar:
             if args.offline:
                 desatualizadas.append(name)
                 continue
-            eb = eb or Eboot(cfg["EBOOT"])
-            pct, ok = check.checar(cfg, eb, name, va, size)
-            r = st[name] = {"hash": h, "ok": ok, "pct": pct, "size": size}
-        if r["ok"]:
+            if objs.get(name) is None:
+                pct, ok = None, False
+            else:
+                atual, mascaras = check.extrair(objs[name], name, size)
+                pct, ok = check.comparar(eb.read(va, size), atual, mascaras, va, False, quieto=True)
+            st[name] = {"hash": hashes[name], "ok": ok, "pct": pct, "size": size}
+        if st[name]["ok"]:
             casadas.append((name, va, size))
         else:
             pendentes.append(name)

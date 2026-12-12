@@ -112,7 +112,7 @@ def palavras(b):
     return struct.unpack("<%dI" % (len(b) // 4), b[:len(b) // 4 * 4])
 
 
-def comparar(alvo, atual, mascaras, base, mostrar_diff):
+def comparar(alvo, atual, mascaras, base, mostrar_diff, quieto=False):
     pa, pc = palavras(alvo), palavras(atual)
     n = max(len(pa), len(pc))
     iguais = 0
@@ -128,7 +128,7 @@ def comparar(alvo, atual, mascaras, base, mostrar_diff):
         tc = lc[i][1] if i < len(lc) else ""
         linhas.append(f"{'  ' if ok else '! '}{base + 4 * i:08X}  {ta:<34}{tc}")
     pct = 100.0 * iguais / n if n else 0.0
-    if mostrar_diff or iguais != n:
+    if mostrar_diff or (iguais != n and not quieto):
         print(f"  {'':10}  {'ALVO':<34}ATUAL")
         print("\n".join(linhas))
     return pct, iguais == n and len(pa) == len(pc)
@@ -162,6 +162,14 @@ def save_status(st):
     json.dump(st, open(STATUS, "w", encoding="utf-8"), indent=1, sort_keys=True)
 
 
+def compilar_todos(cfg, nomes, jobs=None):
+    """Compila várias funções em paralelo (o pspsnc.exe é lento para iniciar). {nome: .o ou None}."""
+    from concurrent.futures import ThreadPoolExecutor
+    jobs = jobs or os.cpu_count() or 4
+    with ThreadPoolExecutor(max_workers=jobs) as ex:
+        return dict(zip(nomes, ex.map(lambda n: compilar(cfg, n), nomes)))
+
+
 def checar(cfg, eb, name, va, size, obj=None, mostrar_diff=False):
     """Compila e compara uma função. Devolve (pct, ok); pct None = erro de compilação."""
     obj = obj or compilar(cfg, name)
@@ -177,6 +185,7 @@ def main():
     ap.add_argument("nomes", nargs="*")
     ap.add_argument("-d", "--diff", action="store_true")
     ap.add_argument("--obj", help="usa este .o em vez de compilar")
+    ap.add_argument("-j", "--jobs", type=int, default=0, help="compilações em paralelo (padrão: nº de CPUs)")
     args = ap.parse_args()
 
     cfg = load_config()
@@ -188,8 +197,14 @@ def main():
             sys.exit("nenhuma dessas funções está em funcs.txt (use tools/addfunc.py)")
     todos_ok = True
     st = load_status()
+    objs = {} if args.obj else compilar_todos(cfg, [f[0] for f in funcs], args.jobs or None)
     for name, va, size in funcs:
-        pct, ok = checar(cfg, eb, name, va, size, args.obj, args.diff)
+        obj = args.obj or objs.get(name)
+        if obj is None:
+            pct, ok = None, False
+        else:
+            atual, mascaras = extrair(obj, name, size)
+            pct, ok = comparar(eb.read(va, size), atual, mascaras, va, args.diff)
         if not args.obj:  # resultado de um .o avulso não vale para o src/
             st[name] = {"hash": src_hash(name), "ok": ok, "pct": pct, "size": size}
         if pct is None:
