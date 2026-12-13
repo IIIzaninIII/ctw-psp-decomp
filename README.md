@@ -14,8 +14,8 @@ _Updated 2026-12-13 with `tools/progress.py --readme`. Counts game code only (GC
 
 | | Progress | |
 |---|---|---:|
-| **Code bytes** | `█▋░░░░░░░░░░░░░░░░░░░░░░░` **6.76%** | 217,860 of 3,222,044 |
-| **Functions** | `██████████▍░░░░░░░░░░░░░░` **41.62%** | 5,003 of 12,021 |
+| **Code bytes** | `█▋░░░░░░░░░░░░░░░░░░░░░░░` **6.99%** | 225,348 of 3,222,044 |
+| **Functions** | `██████████▌░░░░░░░░░░░░░░` **42.01%** | 5,050 of 12,021 |
 
 ### By function class
 
@@ -23,8 +23,8 @@ _Updated 2026-12-13 with `tools/progress.py --readme`. Counts game code only (GC
 |---|---|---|
 | A. Leaves (no stack, calls or FPU) | `███████████▊░░░` 79.0% (2,203/2,789) | `█████▊░░░░░░░░░` 39.0% |
 | B. Leaves with FPU/VFPU | `███▊░░░░░░░░░░░` 25.7% (18/70) | `▎░░░░░░░░░░░░░░` 2.4% |
-| C. Small (≤ 0x80) with calls | `█████████▎░░░░░` 61.9% (2,613/4,218) | `███████▍░░░░░░░` 49.4% |
-| D. Medium (≤ 0x200) | `▋░░░░░░░░░░░░░░` 4.9% (169/3,479) | `▍░░░░░░░░░░░░░░` 3.1% |
+| C. Small (≤ 0x80) with calls | `█████████▎░░░░░` 62.2% (2,623/4,218) | `███████▍░░░░░░░` 49.8% |
+| D. Medium (≤ 0x200) | `▉░░░░░░░░░░░░░░` 5.9% (206/3,479) | `▌░░░░░░░░░░░░░░` 3.7% |
 | E. Large (> 0x200) | `░░░░░░░░░░░░░░░` 0.0% (0/1,465) | `░░░░░░░░░░░░░░░` 0.0% |
 
 ### [Roadmap](ROADMAP.md) phases
@@ -33,9 +33,9 @@ _Updated 2026-12-13 with `tools/progress.py --readme`. Counts game code only (GC
 |---|---|
 | 0. Infrastructure (git, function map, progress, C++, shared headers) | ✅ done |
 | 1. Leaves (class A) | 🔄 in progress (79.0% of functions, 39.0% of bytes) |
-| 2. Small functions with calls (classes B and C) | 🔄 in progress (61.4% of functions, 47.2% of bytes) |
+| 2. Small functions with calls (classes B and C) | 🔄 in progress (61.6% of functions, 47.6% of bytes) |
 | 3. Known libraries (TinyXML, GameSpy) | ⏳ not started |
-| 4. Medium and large functions (classes D and E) | 🔄 in progress (3.4% of functions, 1.0% of bytes) |
+| 4. Medium and large functions (classes D and E) | 🔄 in progress (4.2% of functions, 1.2% of bytes) |
 | 5. Overlays (166) | ⏳ not started |
 | 6. Byte-identical EBOOT rebuild | ⏳ not started |
 <!-- progresso:fim -->
