@@ -4,11 +4,11 @@
 Usage:
   tools/globals.py           move any `extern ... D_XXXXXXXX` found in src/ into include/globals.h,
                              merging types per address (struct fields from every file, Pair,
-                             scalar or u8[]), and rewrite the sources to use the header
+                             scalar or array), and rewrite the sources to use the header
   tools/globals.py --check   only report: exits 1 if a source declares a global itself or if two
                              declarations of the same address disagree
 
-Rules when merging an address: a struct wins over u8[] (sources that only took the address
+Rules when merging an address: a typed array wins over u8[]; a struct wins over u8[] (sources that only took the address
 become &D_X, which compiles to the same code); fields are named f_<offset> unless some file
 gave a real name; conflicting scalar types or field types are reported and nothing is written.
 """
@@ -103,7 +103,12 @@ for nome, us in sorted(usos.items()):
             problemas.append((nome, f"escalares {tipos}", us))
         final[nome] = ("scalar", sorted(tipos)[0])
     else:
-        final[nome] = ("array", None)
+        # u8[] is the default for "only the address is used"; a typed array (e.g. a table of
+        # s32 indexed in C) wins over it, and two different typed arrays are a conflict
+        tipos = {i.strip() for _, k, i in us if k == "array"} - {"u8"}
+        if len(tipos) > 1:
+            problemas.append((nome, f"arrays {tipos}", us))
+        final[nome] = ("array", sorted(tipos)[0] if tipos else "u8")
 
 locais = sorted({os.path.basename(p) for us in usos.values() for p, _, _ in us
                  if not p.endswith("globals.h")})
@@ -148,7 +153,7 @@ for nome in sorted(final):
     elif kind == "scalar":
         linhas.append(f"extern {info} {nome};")
     else:
-        linhas.append(f"extern u8 {nome}[];")
+        linhas.append(f"extern {info} {nome}[];")
 linhas += ["", "#endif", ""]
 cabecalho = "\n".join(re.sub(r"\n{3,}", "\n\n", "\n".join(linhas)).split("\n"))
 

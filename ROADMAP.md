@@ -173,6 +173,13 @@ Exit criterion: ≥ 90% of class A matched; main structs in `include/`.
     stored to a `u16` field has no `andi`; when two calls share `a` and `b`, the first one also
     takes `b`, or the registers come out swapped. `globals.py` turns `extern void* X[]` into
     `u8 X[]`: declare such tables as `s32[]`.
+16. Batch 12, class C again: 31 more shapes (calls with several globals and constants,
+    constructors that call a member's constructor, virtual calls with arguments…), 93 functions
+    (3,257). `globals.py` now keeps a typed array (`s32 X[]`) instead of always writing `u8[]`.
+    Open: the 39 functions that pass a 3-word struct by value (`func_0881E470`: zeroed local
+    copied member by member through its address; an inline `mk()` returning the struct gets
+    the frame right but not the copy), `func_088B16C4` (the global's `lui` sits in the branch
+    delay slot, 9 functions) and `func_089382DC` (virtual call on a global object, 3).
 
 ## Next steps
 
