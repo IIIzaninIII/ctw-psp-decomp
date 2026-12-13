@@ -14,8 +14,8 @@ _Updated 2026-12-13 with `tools/progress.py --readme`. Counts game code only (GC
 
 | | Progress | |
 |---|---|---:|
-| **Code bytes** | `█▎░░░░░░░░░░░░░░░░░░░░░░░` **5.29%** | 170,424 of 3,222,044 |
-| **Functions** | `█████████▎░░░░░░░░░░░░░░░` **37.31%** | 4,485 of 12,021 |
+| **Code bytes** | `█▍░░░░░░░░░░░░░░░░░░░░░░░` **5.56%** | 179,036 of 3,222,044 |
+| **Functions** | `█████████▌░░░░░░░░░░░░░░░` **38.31%** | 4,605 of 12,021 |
 
 ### By function class
 
@@ -23,7 +23,7 @@ _Updated 2026-12-13 with `tools/progress.py --readme`. Counts game code only (GC
 |---|---|---|
 | A. Leaves (no stack, calls or FPU) | `███████████▊░░░` 79.0% (2,203/2,789) | `█████▊░░░░░░░░░` 39.0% |
 | B. Leaves with FPU/VFPU | `███▊░░░░░░░░░░░` 25.7% (18/70) | `▎░░░░░░░░░░░░░░` 2.4% |
-| C. Small (≤ 0x80) with calls | `███████▋░░░░░░░` 51.1% (2,157/4,218) | `█████▍░░░░░░░░░` 36.4% |
+| C. Small (≤ 0x80) with calls | `████████░░░░░░░` 54.0% (2,277/4,218) | `█████▉░░░░░░░░░` 39.3% |
 | D. Medium (≤ 0x200) | `▍░░░░░░░░░░░░░░` 3.1% (107/3,479) | `▎░░░░░░░░░░░░░░` 2.0% |
 | E. Large (> 0x200) | `░░░░░░░░░░░░░░░` 0.0% (0/1,465) | `░░░░░░░░░░░░░░░` 0.0% |
 
@@ -33,7 +33,7 @@ _Updated 2026-12-13 with `tools/progress.py --readme`. Counts game code only (GC
 |---|---|
 | 0. Infrastructure (git, function map, progress, C++, shared headers) | ✅ done |
 | 1. Leaves (class A) | 🔄 in progress (79.0% of functions, 39.0% of bytes) |
-| 2. Small functions with calls (classes B and C) | 🔄 in progress (50.7% of functions, 34.8% of bytes) |
+| 2. Small functions with calls (classes B and C) | 🔄 in progress (53.5% of functions, 37.6% of bytes) |
 | 3. Known libraries (TinyXML, GameSpy) | ⏳ not started |
 | 4. Medium and large functions (classes D and E) | 🔄 in progress (2.2% of functions, 0.7% of bytes) |
 | 5. Overlays (166) | ⏳ not started |
