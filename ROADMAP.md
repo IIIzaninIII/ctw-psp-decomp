@@ -1,6 +1,6 @@
 # Roadmap
 
-Snapshot as of 2026-12-13 and a phased plan. Numbers come from the function map in
+Snapshot as of 2026-12-13 (end of day) and a phased plan. Numbers come from the function map in
 `tools/scan.py` (split at `jr $ra`, refined with `jal` targets, vtables, pointers and jump tables;
 see `funcs_all.txt`). Official progress is `tools/progress.py`, measured in bytes.
 
@@ -10,7 +10,7 @@ see `funcs_all.txt`). Official progress is `tools/progress.py`, measured in byte
 |---|---|
 | Main `.text` | `0x08804040`–`0x08B34E1C`, 3.35 MB |
 | Functions (refined map, `funcs_all.txt`) | 12,192, of which 171 are GCC libraries (class L) |
-| Matched (100%) | 5,093 of 12,021 game functions (235,416 bytes, 7.31% of the target; `tools/progress.py`) |
+| Matched (100%) | 5,146 of 12,021 game functions (239,788 bytes, 7.44% of the target; `tools/progress.py`) |
 | By class | A 79.0%, B 25.7%, C 62.3%, D 7.0%, E 0% of functions (live table in the README) |
 | Sources | 4,306 `.c` + 803 `.cpp` in `src/`; 705 globals in `include/globals.h` |
 | Local compiler | `pspsnc` 1.2.7503.0 working through WSL (`check.py`) |
@@ -100,8 +100,8 @@ Status (2026-12-13): class C at 62.3% (2,627/4,218), class B at 25.7% (18/70).
 
 ### Phase 4: medium and large functions (classes D and E), ~84% of the code
 
-- **Jump tables**: `check.py` needs to understand relocations in `.rodata`, and `addfunc.py` the
-  real size of those functions.
+- ~~**Jump tables**~~: `check.py` already handles them (the table address is a masked `lui`/`lw`
+  pair); `draft.py` recovers the table for m2c. Verified on 4 functions (log item 19).
 - **Data**: map `.rodata` (86 KB), `.data` (212 KB) and `.bss` to name globals (currently
   `D_ADDRESS`) and rebuild vtables.
 - Huge functions (the largest is 0x6048 bytes at `0x08AEF2A4`): case by case; accept a temporary
@@ -223,7 +223,28 @@ Status (2026-12-13): class C at 62.3% (2,627/4,218), class B at 25.7% (18/70).
     keep `D_08BC80B3` in an s-register; `delete p` null-check branch target (94%,
     `func_08B219B0` family); `sltu + andi 0xff` bools in destructors.
 
+19. New tooling (2026-12-13): `tools/triage.py` (work queue, clone families, C++/jump-table/FPU
+    flags), `tools/draft.py` (m2c drafts with `D_` globals and jump tables) and
+    `tools/permute.py` (decomp-permuter with pspsnc through WSL; C only). First results: the
+    permuter solved `func_08849008` in 10 minutes (fake match: a `volatile int` parameter and a
+    copy of `v`), which generated its 48 clones (49 functions, 4,116 bytes, open since batch 4);
+    4 jump-table functions matched from m2c drafts (`switch` on `s32`, not m2c's `u32`).
+    Triage of what is left: 6,928 functions, 2.99 MB; 2,793 of them (1.76 MB, 59%) carry the
+    C++ signature, 170 have jump tables, 329 FPU, 50 VFPU/unknown opcodes; clone families
+    cover only 754 functions (172 KB). So the bulk is one-of-a-kind code: drafts, not generators.
+
 ## Next steps
+
+Working order (from `build/queue.txt`; plan of 2026-12-13):
+1. Families in the queue (754 functions): match one member (draft + permuter), generate the rest.
+2. Retry the stuck C families of log item 18 with the permuter (10-minute budget each).
+3. Class D singletons by effort: m2c draft, fix types, permuter on the last few %.
+4. SN libc (`0x08B10000`–`0x08B14CE4`): mark as library. Then TinyXML/GameSpy from source.
+5. Class E (57% of the code): drafts region by region, classes into `include/<class>.h`.
+6. Data (`.rodata`/`.data`/`.bss`), overlays (166), then the `pspld` relink.
+Still missing in the tools: a C++-capable permuter path (pycparser cannot read `.cpp`; for C++
+functions, try the permuter on a C translation of the same function first, as the codegen of a
+plain function is the same), and an `include/funcs.h` with prototypes inferred from callers.
 
 - Scan the unmatched B/C/D functions for the C++ signature (unscheduled prologue + `nop` delay
   slots, ~1,900 candidates) and write them as `.cpp`.

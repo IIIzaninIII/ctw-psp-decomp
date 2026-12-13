@@ -1,0 +1,5 @@
+#!/bin/sh
+# Stand-in for the C preprocessor, used only by tools/permute.py: the permuter runs
+# `cpp ... -P file.c` on base.c, which tools/permute.py has already flattened (no directives).
+for a; do f="$a"; done
+exec cat "$f"
