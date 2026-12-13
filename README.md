@@ -14,17 +14,17 @@ _Updated 2026-12-13 with `tools/progress.py --readme`. Counts game code only (GC
 
 | | Progress | |
 |---|---|---:|
-| **Code bytes** | `█░░░░░░░░░░░░░░░░░░░░░░░░` **4.08%** | 131,532 of 3,222,044 |
-| **Functions** | `███████▋░░░░░░░░░░░░░░░░░` **30.72%** | 3,693 of 12,021 |
+| **Code bytes** | `▊░░░░░░░░░░░░░░░░░░░░░░░░` **3.39%** | 109,268 of 3,222,044 |
+| **Functions** | `███████▎░░░░░░░░░░░░░░░░░` **29.32%** | 3,524 of 12,021 |
 
 ### By function class
 
 | Class | Functions | Bytes |
 |---|---|---|
-| A. Leaves (no stack, calls or FPU) | `███████████░░░░` 74.1% (2,066/2,789) | `████▉░░░░░░░░░░` 32.6% |
+| A. Leaves (no stack, calls or FPU) | `███████████▏░░░` 74.7% (2,083/2,789) | `█████░░░░░░░░░░` 33.4% |
 | B. Leaves with FPU/VFPU | `█▋░░░░░░░░░░░░░` 11.4% (8/70) | `░░░░░░░░░░░░░░░` 0.4% |
-| C. Small (≤ 0x80) with calls | `█████▍░░░░░░░░░` 35.8% (1,512/4,218) | `███▊░░░░░░░░░░░` 25.8% |
-| D. Medium (≤ 0x200) | `▍░░░░░░░░░░░░░░` 3.1% (107/3,479) | `▎░░░░░░░░░░░░░░` 2.0% |
+| C. Small (≤ 0x80) with calls | `████▉░░░░░░░░░░` 33.0% (1,390/4,218) | `███▏░░░░░░░░░░░` 21.2% |
+| D. Medium (≤ 0x200) | `▏░░░░░░░░░░░░░░` 1.2% (43/3,479) | `▏░░░░░░░░░░░░░░` 1.0% |
 | E. Large (> 0x200) | `░░░░░░░░░░░░░░░` 0.0% (0/1,465) | `░░░░░░░░░░░░░░░` 0.0% |
 
 ### [Roadmap](ROADMAP.md) phases
@@ -32,10 +32,10 @@ _Updated 2026-12-13 with `tools/progress.py --readme`. Counts game code only (GC
 | Phase | Status |
 |---|---|
 | 0. Infrastructure (git, function map, progress, C++, shared headers) | ✅ done |
-| 1. Leaves (class A) | 🔄 in progress (74.1% of functions, 32.6% of bytes) |
-| 2. Small functions with calls (classes B and C) | 🔄 in progress (35.4% of functions, 24.6% of bytes) |
+| 1. Leaves (class A) | 🔄 in progress (74.7% of functions, 33.4% of bytes) |
+| 2. Small functions with calls (classes B and C) | 🔄 in progress (32.6% of functions, 20.2% of bytes) |
 | 3. Known libraries (TinyXML, GameSpy) | ⏳ not started |
-| 4. Medium and large functions (classes D and E) | 🔄 in progress (2.2% of functions, 0.7% of bytes) |
+| 4. Medium and large functions (classes D and E) | 🔄 in progress (0.9% of functions, 0.3% of bytes) |
 | 5. Overlays (166) | ⏳ not started |
 | 6. Byte-identical EBOOT rebuild | ⏳ not started |
 <!-- progresso:fim -->

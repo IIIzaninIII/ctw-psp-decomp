@@ -91,6 +91,7 @@ extern u8 D_08B4C730[];
 extern u8 D_08B4CFC0[];
 extern u8 D_08B4D378[];
 extern u8 D_08B4DB78[];
+extern s8 D_08B517E8[];
 extern u8 D_08B518F8[];
 extern u8 D_08B525D0[];
 extern u32 D_08B52788;
@@ -358,7 +359,13 @@ extern u8 D_08BF5590[];
 extern u8 D_08BF5610[];
 extern Pair D_08BF5640;
 extern u8 D_08BF5648[];
-extern u8 D_08BF5660[];
+// 0x08BF5660
+typedef struct {
+    void* head;             // 0x0
+    u16 n;                  // 0x4
+} G_08BF5660;
+extern G_08BF5660 D_08BF5660;
+
 extern u8 D_08BF5678[];
 extern u8 D_08BF5C80[];
 extern u8 D_08C09CC0[];
