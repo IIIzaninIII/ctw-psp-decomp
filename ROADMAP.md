@@ -188,6 +188,9 @@ Exit criterion: ≥ 90% of class A matched; main structs in `include/`.
     local (`s32 m = -1;`). Indexing with the base computed first (`addiu; sll; addu`) is a
     pointer local (`T* q = p->arr; q[i]`). Open: arrays of structs as globals (the header only
     has u8[]; a cast flips the addu operands): `func_08ABD0F0`, `func_08A3EB9C`.
+    `if (c) return 1; return 0;` gives the `b`/`ori 1` shape; an early `if (c) return;` gives
+    `beqz; nop; b end; nop`. Struct globals: one field per line (`globals.py` cannot read
+    `s32 a, b, c;` and writes an empty struct).
 
 ## Next steps
 
