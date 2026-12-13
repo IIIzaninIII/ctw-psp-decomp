@@ -7,7 +7,6 @@ void func_08938830(void*, void*);
 void func_088E117C(void*, void*, s32);
 void func_08AC6364(void*, void*);
 void func_089DB624(void*, void*);
-extern u8 D_08C16EA8[];
 
 }
 // SYMBOL: __0oBTdtv
