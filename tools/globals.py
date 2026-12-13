@@ -83,14 +83,20 @@ for nome, us in sorted(usos.items()):
         if "scalar" in kinds:
             problemas.append((nome, "struct + escalar", us))
         merged = {}
+        # header first: a field already in the header keeps its name, because older
+        # sources (already rewritten to include globals.h) use that name
+        us = sorted(us, key=lambda u: not u[0].endswith("globals.h"))
+        no_header = {o for p_, k_, i_ in us if p_.endswith("globals.h") and k_ == "struct" for o, *_ in i_}
         for _, k, info in us:
             fs = info if k == "struct" else ([(0, "s32", "a", 1), (4, "s32", "b", 1)] if k == "pair" else [])
             for off, tipo, cn, n in fs:
+                if tipo.rstrip("* ") not in TAM and tipo.rstrip("* ") not in ("void", "long long", "unsigned long long"):
+                    problemas.append((nome, f"campo 0x{off:X} de tipo local {tipo} (use u8[] e um cast para a struct local)", us))
                 if off in merged:
                     t0, n0, c0 = merged[off]
                     if (t0, c0) != (tipo, n):
                         problemas.append((nome, f"campo 0x{off:X}: {t0}[{c0}] vs {tipo}[{n}]", us))
-                    if n0 in GENERICOS and cn not in GENERICOS:
+                    if n0 in GENERICOS and cn not in GENERICOS and off not in no_header:
                         merged[off] = (tipo, cn, n)
                 else:
                     merged[off] = (tipo, cn, n)
@@ -104,6 +110,9 @@ for nome, us in sorted(usos.items()):
         if "array" in kinds:
             # someone uses the address as an array: making it a scalar changes their code
             problemas.append((nome, "escalar + array (use *(T*)D_X no lugar do escalar)", us))
+        locais_t = {t for t in tipos if t.rstrip("* ") not in TAM and t.rstrip("* ") not in ("void", "long long", "unsigned long long")}
+        if locais_t:
+            problemas.append((nome, f"escalar de tipo local {locais_t} (use void* e um cast)", us))
         final[nome] = ("scalar", sorted(tipos)[0])
     else:
         # u8[] is the default for "only the address is used"; a typed array (e.g. a table of
