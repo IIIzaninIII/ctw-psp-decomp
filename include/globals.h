@@ -33,6 +33,7 @@ extern u8 D_08B2240C[];
 extern u8 D_08B25AA8[];
 extern u8 D_08B287E4[];
 extern u8 D_08B36228[];
+extern u8 D_08B36270[];
 extern u8 D_08B3E6B8[];
 extern u8 D_08B3E728[];
 extern u8 D_08B3EBB8[];
