@@ -86,6 +86,7 @@ extern u8 D_08B4AD40[];
 extern u8 D_08B4ADD0[];
 extern u8 D_08B4ADE0[];
 extern u8 D_08B4AE48[];
+extern s32 D_08B4B238;
 extern u8 D_08B4BD38[];
 extern u8 D_08B4C730[];
 extern u8 D_08B4CFC0[];
