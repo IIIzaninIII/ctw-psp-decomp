@@ -245,6 +245,16 @@ Status (2026-12-13): class C at 62.3% (2,627/4,218), class B at 25.7% (18/70).
     `08A10A54` (5, virtual #30 with a one-word value: 88.9%, the copy sits 4 bytes too low),
     `08838624` (6, id-handle constructor: SN folds `id = -1` then `ok()`, the game reloads it),
     `08912A34` (`new T(buf)` with the result kept on the stack, the pool-factory pattern).
+21. Class D singletons, first pass (draft → fix → permuter), 7 matched of 20 drafted.
+    Shapes learned: a switch whose cases fall through to one shared `return 0` (`088D8798`);
+    a cast helper `if (o && o->kind() - K == 0) return o; return 0;` and a handle read twice
+    through a union `{ s32 id; Obj* p; }` (`08876C10`); `if (c) r = f(c); else r = o;`
+    instead of reassigning the argument (`08894E34`); `return a && b` for a u8 result
+    (`0892466C`); a constant shared by stores comes from a local (`u8 one = 1`, `088E4738`);
+    the permuter put an argument in `$a2` with an unsigned copy (`08841968`).
+    Skipped (known stuck patterns): struct by value (`0884D82C`, `088A0540`), `Fx` fixed-point
+    (`088418E4`, `0889F0B4`), pool `new` in a loop (`08898DA0`), static initializer
+    (`088D359C`), tail branches out of the function (m2c cannot parse them).
 
 ## Next steps
 

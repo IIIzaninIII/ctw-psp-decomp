@@ -524,6 +524,8 @@ extern u8 D_08BC82A2[];
 extern u8 D_08BC82A3[];
 extern u8 D_08BC82AA[];
 extern s32 D_08BC82C8;
+extern u8 D_08BD8B20[];
+extern u8 D_08BDA660[];
 extern u8 D_08BDB754[];
 extern u8 D_08BDB778[];
 extern u8 D_08BDB86C[];
