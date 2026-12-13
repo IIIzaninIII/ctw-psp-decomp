@@ -195,6 +195,11 @@ Exit criterion: ≥ 90% of class A matched; main structs in `include/`.
     struct field `E*`); declare it `void*`/`u8[]` and cast, e.g. `((G*)D_X)->e[i]` with a
     local `G` (same code as a typed struct global). `globals.py` now refuses this, and a
     field already named in the header keeps that name.
+    Search loops (`b exit; nop; b end; ori v0,1; move v0,0`, delay slots left empty) are
+    C++ with the counter declared in the `for`: `for (u32 i = 0; i < N; i++) { if (...) {
+    ...; return 1; } } return 0;` (a `.cpp` source). The same loop with `i` declared outside,
+    or in C, fills the delay slots and does not match. `((u8*)p)[i]` vs `p[i]` decides the
+    operand order of the index `addu`.
 
 ## Next steps
 
