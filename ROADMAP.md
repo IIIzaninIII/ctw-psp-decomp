@@ -161,6 +161,12 @@ Exit criterion: ≥ 90% of class A matched; main structs in `include/`.
 13. Batch 9: gendtor learns resource handles (`func_089F77F4`), dynamic arrays (`delete[]`),
     root classes (the vptr goes after ALL of the introducing class's own data), inline roots
     and `Owned` subclasses; `Owned::~Owned` from include/task.h matches the game. 29 functions (2,729).
+14. Batch 10, short leaves: 60 new shapes in `genfamilies.py` (field and global getters/setters,
+    comparisons, word copies, list unlink, indexed pointers…) and `--keep-ok`, which checks what it
+    generated and undoes whatever is not 100%. 195 functions (2,924). Notes: a double `andi 0xff`
+    comes from an inlined `u8` setter; `u8 < 1` promotes to a signed compare, the game's `sltiu`
+    is `== 0`. The 27 8-byte `b` leftovers in class A are jump-table cases, not functions.
+    `func_0883F7A8` (reads the same field twice around a store) is still open.
 
 ## Next steps
 

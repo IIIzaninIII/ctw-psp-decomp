@@ -10,18 +10,18 @@ The game was built with **SN Systems `pspsnc` 1.2.7503.0** using the flags **`-O
 <!-- progresso:inicio -->
 ## Progress
 
-_Updated 2026-12-12 with `tools/progress.py --readme`. Counts game code only (GCC libraries, class L, excluded)._
+_Updated 2026-12-13 with `tools/progress.py --readme`. Counts game code only (GCC libraries, class L, excluded)._
 
 | | Progress | |
 |---|---|---:|
-| **Code bytes** | `▊░░░░░░░░░░░░░░░░░░░░░░░░` **3.11%** | 100,224 of 3,222,044 |
-| **Functions** | `█████▋░░░░░░░░░░░░░░░░░░░` **22.70%** | 2,729 of 12,021 |
+| **Code bytes** | `▊░░░░░░░░░░░░░░░░░░░░░░░░` **3.21%** | 103,396 of 3,222,044 |
+| **Functions** | `██████░░░░░░░░░░░░░░░░░░░` **24.32%** | 2,924 of 12,021 |
 
 ### By function class
 
 | Class | Functions | Bytes |
 |---|---|---|
-| A. Leaves (no stack, calls or FPU) | `███████▋░░░░░░░` 51.5% (1,435/2,789) | `██▊░░░░░░░░░░░░` 18.4% |
+| A. Leaves (no stack, calls or FPU) | `████████▊░░░░░░` 58.4% (1,630/2,789) | `███▏░░░░░░░░░░░` 21.2% |
 | B. Leaves with FPU/VFPU | `█▋░░░░░░░░░░░░░` 11.4% (8/70) | `░░░░░░░░░░░░░░░` 0.4% |
 | C. Small (≤ 0x80) with calls | `████▏░░░░░░░░░░` 28.0% (1,179/4,218) | `███░░░░░░░░░░░░` 20.6% |
 | D. Medium (≤ 0x200) | `▍░░░░░░░░░░░░░░` 3.1% (107/3,479) | `▎░░░░░░░░░░░░░░` 2.0% |
@@ -32,7 +32,7 @@ _Updated 2026-12-12 with `tools/progress.py --readme`. Counts game code only (GC
 | Phase | Status |
 |---|---|
 | 0. Infrastructure (git, function map, progress, C++, shared headers) | ✅ done |
-| 1. Leaves (class A) | 🔄 in progress (51.5% of functions, 18.4% of bytes) |
+| 1. Leaves (class A) | 🔄 in progress (58.4% of functions, 21.2% of bytes) |
 | 2. Small functions with calls (classes B and C) | 🔄 in progress (27.7% of functions, 19.7% of bytes) |
 | 3. Known libraries (TinyXML, GameSpy) | ⏳ not started |
 | 4. Medium and large functions (classes D and E) | 🔄 in progress (2.2% of functions, 0.7% of bytes) |
@@ -137,7 +137,9 @@ function start) it estimates from the first `jr $ra`; a manual size still works:
   (`include/stats.h`, 68 methods).
 - To find families across the whole binary: `tools/genfamilies.py --list`. A new shape goes into
   `FORMAS` (normalized instructions or an example `@ADDRESS`, plus a C generator); test it with
-  `--max 3` before generating all of them.
+  `--max 3` before generating all of them, or run it with `--keep-ok`, which checks what it
+  generated and undoes whatever is not 100%. Shapes with several examples (offset 0 or not) go
+  into `NOVAS` instead (`name: [@ADDR, @ADDR…]`).
 
 ## C++ (the game is C++)
 

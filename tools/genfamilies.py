@@ -436,6 +436,420 @@ def f_zero_two(o, nome):
         f"void {nome}({S}* p) {{\n    p->a = 0;\n    p->b = 0;\n}}\n")
 
 
+# ---------------------------------------------------------------- folhas (lote 10)
+# Formas de folhas curtas: leitura/escrita de campos e globais, comparações, cópias.
+
+def mo(o, i):
+    """Offset do operando de memória da instrução i (0 quando é só '($rX)')."""
+    m = re.search(r"(-?0x[0-9a-f]+|-?\d+)?\(\$", o.l[i])
+    return int(m.group(1), 0) if m and m.group(1) else 0
+
+
+def S_(o):
+    return f"S_{o.f.addr:08X}"
+
+
+def gl(o, i_lui, i_lo, tipo):
+    d = o.hi_lo(i_lui, i_lo)
+    return d, f"extern {tipo} {g(d)};\n"
+
+
+def f_ret_self_zero(o, nome):
+    S = S_(o)
+    return st(S, [(mo(o, 0), "u32", "a")]) + f"{S}* {nome}({S}* p) {{\n    p->a = 0;\n    return p;\n}}\n"
+
+
+def f_ret_self_zero2(o, nome):
+    S = S_(o)
+    return st(S, [(mo(o, 0), "u32", "a"), (mo(o, 1), "u32", "b")]) + (
+        f"{S}* {nome}({S}* p) {{\n    p->a = 0;\n    p->b = 0;\n    return p;\n}}\n")
+
+
+def f_ret_self_const(o, nome):
+    S = S_(o)
+    return st(S, [(mo(o, 1), "u32", "a")]) + (
+        f"{S}* {nome}({S}* p) {{\n    p->a = {o.n(0, -1)};\n    return p;\n}}\n")
+
+
+def f_ret_self_addr(o, nome):
+    S = S_(o)
+    d = o.hi_lo(0, 1)
+    return st(S, [(mo(o, 2), "void*", "a")]) + (
+        f"extern u8 {g(d)}[];\n\n{S}* {nome}({S}* p) {{\n    p->a = {g(d)};\n    return p;\n}}\n")
+
+
+def _cmp(o, nome, i_ld, tipo, expr):
+    S = S_(o)
+    return st(S, [(mo(o, i_ld), tipo, "f")]) + f"s32 {nome}({S}* p) {{\n    return {expr};\n}}\n"
+
+
+def f_nz_u32(o, nome):
+    return _cmp(o, nome, 0, "u32", "p->f != 0")
+
+
+def f_nz_u8(o, nome):
+    return _cmp(o, nome, 0, "u8", "p->f != 0")
+
+
+def f_lt_s32(o, nome):
+    return _cmp(o, nome, 0, "s32", f"p->f < {o.n(2, -1)}")
+
+
+def f_lt_u32(o, nome):
+    return _cmp(o, nome, 0, "u32", f"p->f < {o.n(2, -1)}U")
+
+
+def f_lt_u8(o, nome):
+    n = o.n(2, -1)     # sltiu: u8 vira int, então só "== 0" sai sem sinal
+    return _cmp(o, nome, 0, "u8", "p->f == 0" if n == 1 else f"(u32)p->f < {n}U")
+
+
+def f_eq_u32(o, nome):
+    return _cmp(o, nome, 0, "u32", f"p->f == {o.n(1, -1)}")
+
+
+def f_test_bit(o, nome):
+    return _cmp(o, nome, 0, "u32", f"(p->f & 0x{o.n(1, -1):X}) != 0")
+
+
+def f_test_bit_clear_u8(o, nome):
+    return _cmp(o, nome, 0, "u8", f"(p->f & 0x{o.n(1, -1):X}) == 0")
+
+
+def f_ge_s32(o, nome):
+    return _cmp(o, nome, 0, "s32", f"p->f >= {o.n(1, -1)}")
+
+
+def f_nz_deref(o, nome):
+    S = S_(o)
+    return st(S, [(mo(o, 0), "u32*", "q")]) + f"s32 {nome}({S}* p) {{\n    return *p->q != 0;\n}}\n"
+
+
+def f_sub_fields(o, nome):
+    S = S_(o)
+    return st(S, [(mo(o, 0), "s32", "a"), (mo(o, 1), "s32", "b")]) + (
+        f"s32 {nome}({S}* p) {{\n    return p->a - p->b;\n}}\n")
+
+
+def f_sub_deref(o, nome):
+    return f"s32 {nome}(s32* a, s32* b) {{\n    return *a - *b;\n}}\n"
+
+
+def f_eq_deref(o, nome):
+    return f"s32 {nome}(u32* a, u32* b) {{\n    return *a == *b;\n}}\n"
+
+
+def f_ne_deref_global(o, nome):
+    d, decl = gl(o, 1, 2, "u32")
+    return decl + f"\ns32 {nome}(u32* a) {{\n    return *a != {g(d)};\n}}\n"
+
+
+def f_copy3(o, nome):
+    """Três palavras de um struct para outro; o destino é o registrador das sw."""
+    src = re.search(r"\((\$a\d)\)", o.l[0]).group(1)
+    S, T = S_(o), f"T_{o.f.addr:08X}"
+    a = [mo(o, 0), mo(o, 2), mo(o, 4)]
+    b = [mo(o, 1), mo(o, 3), mo(o, 6)]
+    tipos = st(S, [(x, "u32", f"s{k}") for k, x in enumerate(a)]) + st(T, [(x, "u32", f"d{k}") for k, x in enumerate(b)])
+    if src == "$a0":
+        sig, s, d = f"{S}* p, {T}* o", "p", "o"
+    else:
+        sig, s, d = f"{T}* o, {S}* p", "p", "o"
+    corpo = "".join(f"    {d}->d{k} = {s}->s{k};\n" for k in range(3))
+    return tipos + f"void {nome}({sig}) {{\n{corpo}}}\n"
+
+
+def f_set2_args(o, nome):
+    S = S_(o)
+    return st(S, [(mo(o, 0), "u32", "a"), (mo(o, 2), "u32", "b")]) + (
+        f"void {nome}({S}* p, u32 a, u32 b) {{\n    p->a = a;\n    p->b = b;\n}}\n")
+
+
+def f_set_deref_arg(o, nome):
+    S = S_(o)
+    return st(S, [(mo(o, 2), "u32", "f")]) + f"void {nome}({S}* p, u32* v) {{\n    p->f = *v;\n}}\n"
+
+
+def f_set2_deref_args(o, nome):
+    """lw a2,(a2); sw a2,X(a0); lw a1,(a1); sw a1,Y(a0): o segundo argumento é gravado por último."""
+    S = S_(o)
+    return st(S, [(mo(o, 4), "u32", "a"), (mo(o, 1), "u32", "b")]) + (
+        f"void {nome}({S}* p, u32* a, u32* b) {{\n    p->b = *b;\n    p->a = *a;\n}}\n")
+
+
+def f_set2_deref_args_fwd(o, nome):
+    S = S_(o)
+    return st(S, [(mo(o, 1), "u32", "a"), (mo(o, 4), "u32", "b")]) + (
+        f"void {nome}({S}* p, u32* a, u32* b) {{\n    p->a = *a;\n    p->b = *b;\n}}\n")
+
+
+def f_out_field(o, nome):
+    S = S_(o)
+    return st(S, [(mo(o, 0), "u32", "f")]) + f"void {nome}({S}* p, u32* out) {{\n    *out = p->f;\n}}\n"
+
+
+def f_out_field_field(o, nome):
+    S, T = S_(o), f"T_{o.f.addr:08X}"
+    return (st(T, [(mo(o, 1), "u32", "f")]) + st(S, [(mo(o, 0), f"{T}*", "q")]) +
+            f"void {nome}({S}* p, u32* out) {{\n    *out = p->q->f;\n}}\n")
+
+
+
+def f_set_u8_inline(o, nome):
+    S = S_(o)
+    return st(S, [(mo(o, 3), "u8", "f")]) + (
+        f"static __inline void set({S}* p, u8 v) {{\n    p->f = v;\n}}\n\n"
+        f"void {nome}({S}* p, u8 v) {{\n    set(p, v);\n}}\n")
+
+
+def f_set_const_u16(o, nome):
+    S = S_(o)
+    return st(S, [(mo(o, 2), "u16", "f")]) + f"void {nome}({S}* p) {{\n    p->f = {o.n(0, -1)};\n}}\n"
+
+
+def f_out_const_u16(o, nome):
+    return f"// $a0 (this) é ignorado.\nvoid {nome}(void* self, u16* out) {{\n    *out = {o.n(0, -1)};\n}}\n"
+
+
+def f_set_const_u32_0(o, nome):
+    return f"void {nome}(u32* p) {{\n    *p = {o.n(0, -1)};\n}}\n"
+
+
+def f_field_inc(o, nome):
+    S = S_(o)
+    k = o.n(1, -1)
+    op = f"+= {k}" if k > 0 else f"-= {-k}"
+    return st(S, [(mo(o, 0), "s32", "f")]) + f"void {nome}({S}* p) {{\n    p->f {op};\n}}\n"
+
+
+def f_set_u8_u32(o, nome):
+    S = S_(o)
+    return st(S, [(mo(o, 1), "u8", "a"), (mo(o, 3), "u32", "b")]) + (
+        f"void {nome}({S}* p) {{\n    p->a = {o.n(0, -1)};\n    p->b = 0;\n}}\n")
+
+
+def f_set_u32_u32(o, nome):
+    S = S_(o)
+    return st(S, [(mo(o, 1), "u32", "a"), (mo(o, 3), "u32", "b")]) + (
+        f"void {nome}({S}* p) {{\n    p->a = {o.n(0, -1)};\n    p->b = 0;\n}}\n")
+
+
+def f_set_global_field(o, nome):
+    S = S_(o)
+    return st(S, [(mo(o, 3), "u32", "f")]) + (
+        f"extern u32 {g(o.hi_lo(0, 1))};\n\nvoid {nome}({S}* p) {{\n    p->f = {g(o.hi_lo(0, 1))};\n}}\n")
+
+
+def f_zero_loop(o, nome):
+    S = S_(o)
+    n = o.n(3, -1)
+    return st(S, [(mo(o, 1), "u32", f"a[{n}]")]) + (
+        f"void {nome}({S}* p) {{\n    u32 i;\n\n    for (i = 0; i < {n}; i++) {{\n        p->a[i] = 0;\n    }}\n}}\n")
+
+
+def f_idx_ptr(o, nome):
+    S, E = S_(o), f"E_{o.f.addr:08X}"
+    tam = 1 << o.n(1, -1)
+    return (f"typedef struct {{ u8 d[0x{tam:X}]; }} {E};\n" + st(S, [(mo(o, 0), f"{E}*", "a")]) +
+            f"{E}* {nome}({S}* p, s32 i) {{\n    return &p->a[i];\n}}\n")
+
+
+def f_idx_ptr_arg(o, nome):
+    E = f"E_{o.f.addr:08X}"
+    tam = 1 << o.n(0, -1)
+    return f"typedef struct {{ u8 d[0x{tam:X}]; }} {E};\n\n{E}* {nome}({E}* p, s32 i) {{\n    return &p[i];\n}}\n"
+
+
+def f_set_idx(o, nome):
+    S = S_(o)
+    return st(S, [(mo(o, 3), "u32", "a[1]")]) + (
+        f"void {nome}({S}* p, s32 i, u32 v) {{\n    p->a[i] = v;\n}}\n")
+
+
+def f_unlink(o, nome):
+    S = S_(o)
+    return (f"typedef struct {S} {{ struct {S}* next; struct {S}* prev; }} {S};\n\n"
+            f"void {nome}({S}* p) {{\n    p->next->prev = p->prev;\n    p->prev->next = p->next;\n    p->next = 0;\n}}\n")
+
+
+def f_glob_u8_set(o, nome):
+    d, decl = gl(o, 1, 3, "u8")
+    return decl + f"\nvoid {nome}(u8 v) {{\n    {g(d)} = v;\n}}\n"
+
+
+def f_glob_u8_set_inline(o, nome):
+    d, decl = gl(o, 2, 4, "u8")
+    return decl + (f"\nstatic __inline void set(u8 v) {{\n    {g(d)} = v;\n}}\n\n"
+                   f"// $a0 (this) é ignorado.\nvoid {nome}(void* self, u8 v) {{\n    set(v);\n}}\n")
+
+
+def f_glob_u8_zero(o, nome):
+    d, decl = gl(o, 0, 2, "u8")
+    return decl + f"\nvoid {nome}(void) {{\n    {g(d)} = 0;\n}}\n"
+
+
+def f_glob_u16_zero(o, nome):
+    d, decl = gl(o, 0, 2, "u16")
+    return decl + f"\nvoid {nome}(void) {{\n    {g(d)} = 0;\n}}\n"
+
+
+def f_glob_u32_zero(o, nome):
+    d, decl = gl(o, 0, 2, "u32")
+    return decl + f"\nvoid {nome}(void) {{\n    {g(d)} = 0;\n}}\n"
+
+
+def f_glob_u32_set(o, nome):
+    d, decl = gl(o, 0, 2, "u32")
+    return decl + f"\nvoid {nome}(u32 v) {{\n    {g(d)} = v;\n}}\n"
+
+
+def f_glob_u32_const(o, nome):
+    d, decl = gl(o, 1, 3, "u32")
+    return decl + f"\nvoid {nome}(void) {{\n    {g(d)} = {o.n(0, -1)};\n}}\n"
+
+
+def f_glob_u8_const(o, nome):
+    d, decl = gl(o, 1, 3, "u8")
+    return decl + f"\nvoid {nome}(void) {{\n    {g(d)} = {o.n(0, -1)};\n}}\n"
+
+
+def f_glob_u8_get(o, nome):
+    d, decl = gl(o, 0, 2, "u8")
+    return decl + f"\nu8 {nome}(void) {{\n    return {g(d)};\n}}\n"
+
+
+def f_glob_copy_u32(o, nome):
+    s, d = o.hi_lo(0, 1), o.hi_lo(2, 4)
+    return (f"extern u32 {g(s)};\nextern u32 {g(d)};\n\n"
+            f"void {nome}(void) {{\n    {g(d)} = {g(s)};\n}}\n")
+
+
+def _glob_field(o, nome, i_lui, i_lo, i_mem, tipo):
+    d = o.hi_lo(i_lui, i_lo)
+    G = f"G_{d:08X}"
+    return st(G, [(mo(o, i_mem), tipo, "f")]) + f"extern {G} {g(d)};\n\n", G, d
+
+
+def f_glob_field_u8_get(o, nome):
+    pre, G, d = _glob_field(o, nome, 0, 1, 3, "u8")
+    return pre + f"u8 {nome}(void) {{\n    return {g(d)}.f;\n}}\n"
+
+
+def f_glob_field_u16_get(o, nome):
+    pre, G, d = _glob_field(o, nome, 0, 1, 3, "u16")
+    return pre + f"u16 {nome}(void) {{\n    return {g(d)}.f;\n}}\n"
+
+
+def f_glob_field_addr(o, nome):
+    d = o.hi_lo(0, 1)
+    G = f"G_{d:08X}"
+    return st(G, [(o.n(3, -1), "u8", "f")]) + (
+        f"extern {G} {g(d)};\n\nu8* {nome}(void) {{\n    return &{g(d)}.f;\n}}\n")
+
+
+def f_glob_field_set_a1(o, nome):
+    pre, G, d = _glob_field(o, nome, 0, 1, 3, "u32")
+    return pre + f"// $a0 (this) é ignorado.\nvoid {nome}(void* self, u32 v) {{\n    {g(d)}.f = v;\n}}\n"
+
+
+def f_glob_field_u8_const(o, nome):
+    pre, G, d = _glob_field(o, nome, 0, 2, 4, "u8")
+    return pre + f"void {nome}(void) {{\n    {g(d)}.f = {o.n(1, -1)};\n}}\n"
+
+
+def f_glob_arr_u8_get(o, nome):
+    d = o.hi_lo(0, 1)
+    return f"extern u8 {g(d)}[];\n\nu8 {nome}(s32 i) {{\n    return {g(d)}[i];\n}}\n"
+
+
+def f_glob_arr_u8_get_a1(o, nome):
+    d = o.hi_lo(0, 1)
+    return f"extern u8 {g(d)}[];\n\n// $a0 (this) é ignorado.\nu8 {nome}(void* self, s32 i) {{\n    return {g(d)}[i];\n}}\n"
+
+
+def f_deref_s16(o, nome):
+    S = S_(o)
+    return st(S, [(mo(o, 2), "s16", "f")]) + f"s32 {nome}({S}** p) {{\n    return (*p)->f;\n}}\n"
+
+
+def f_u8_lt_self(o, nome):
+    S = S_(o)
+    return st(S, [(mo(o, 0), "u8", "f")]) + f"void {nome}({S}* p) {{\n    p->f = p->f == 0;\n}}\n"
+
+
+def f_nop(o, nome):
+    return f"void {nome}(void) {{\n}}\n"
+
+
+def f_self_bits(o, nome):
+    S = S_(o)
+    return st(S, [(mo(o, 1), "s16", "a"), (mo(o, 0), "s16", "b")]) + (
+        f"{S}* {nome}({S}* p) {{\n    p->a = 0;\n    p->b |= 0x{o.n(2, -1):X};\n    return p;\n}}\n")
+
+
+NOVAS = {
+    "ret_self_zero": ["@088474FC", "@088CE178"],
+    "ret_self_zero2": ["@0881BE20"],
+    "ret_self_const": ["@08B2408C"],
+    "ret_self_addr": ["@08A12B54"],
+    "nz_u32": ["@088CFEC0", "@08A0DBA4"],
+    "nz_u8": ["@08862D00"],
+    "lt_s32": ["@0894FB78"],
+    "lt_u32": ["@0889E0EC"],
+    "lt_u8": ["@08849BA8"],
+    "eq_u32": ["@08849BB4"],
+    "test_bit": ["@088B051C"],
+    "test_bit_clear_u8": ["@0899B600"],
+    "ge_s32": ["@089C7448"],
+    "nz_deref": ["@08811984"],
+    "sub_fields": ["@08908264"],
+    "sub_deref": ["@088F08D0"],
+    "eq_deref": ["@08A0D168"],
+    "ne_deref_global": ["@08A0D744"],
+    "copy3": ["@08825910", "@089FE844"],
+    "set2_args": ["@088DD704"],
+    "set_deref_arg": ["@0884ED24"],
+    "set2_deref_args": ["@0884ED10"],
+    "set2_deref_args_fwd": ["@08973C94"],
+    "out_field": ["@08816E74"],
+    "out_field_field": ["@08891638"],
+    "set_u8_inline": ["@08840D54"],
+    "set_const_u16": ["@08895014"],
+    "out_const_u16": ["@0885C538"],
+    "set_const_u32_0": ["@08991E20"],
+    "field_inc": ["@08A760BC", "@08A760CC"],
+    "set_u8_u32": ["@08932F58"],
+    "set_u32_u32": ["@088D02EC"],
+    "set_global_field": ["@088707A8"],
+    "zero_loop": ["@088393E8"],
+    "idx_ptr": ["@08944818", "@08B1DB58"],
+    "idx_ptr_arg": ["@08926A04"],
+    "set_idx": ["@088393D8"],
+    "unlink": ["@08944E90"],
+    "glob_u8_set": ["@0885280C"],
+    "glob_u8_set_inline": ["@08A45CD4"],
+    "glob_u8_zero": ["@088FE108"],
+    "glob_u16_zero": ["@088C0F8C"],
+    "glob_u32_zero": ["@089D4F60"],
+    "glob_u32_set": ["@0890CDD4"],
+    "glob_u32_const": ["@08935EAC"],
+    "glob_u8_const": ["@08A6BF88"],
+    "glob_u8_get": ["@0885281C"],
+    "glob_copy_u32": ["@088108A0"],
+    "glob_field_u8_get": ["@08A13244"],
+    "glob_field_u16_get": ["@089D7DD4"],
+    "glob_field_addr": ["@08A05F18"],
+    "glob_field_set_a1": ["@08A2CE9C"],
+    "glob_field_u8_const": ["@08A07994"],
+    "glob_arr_u8_get": ["@08919B94"],
+    "glob_arr_u8_get_a1": ["@08AC4BA0"],
+    "deref_s16": ["@08A79638"],
+    "u8_lt_self": ["@08893920"],
+    "nop": ["@08B14CC4"],
+    "self_bits": ["@08B1A13C"],
+}
+
+
 FORMAS = {
     "call0": ("addiu $sp, $sp, N ; sw $ra, ($sp) ; jal ADDR ; nop ; lw $ra, ($sp) ; jr $ra ; addiu $sp, $sp, N", f_call0),
     "call_global": ("addiu $sp, $sp, N ; lui $a0, N ; sw $ra, ($sp) ; jal ADDR ; addiu $a0, $a0, N ; lw $ra, ($sp) ; jr $ra ; addiu $sp, $sp, N", f_call_global),
@@ -485,6 +899,11 @@ FORMAS = {
     "call_global_ptr": ("addiu $sp, $sp, N ; lui $a0, N ; sw $ra, ($sp) ; jal ADDR ; lw $a0, N($a0) ; lw $ra, ($sp) ; jr $ra ; addiu $sp, $sp, N", f_call_global_ptr),
 }
 
+# Formas com mais de um exemplo (ex.: offset 0 ou não) viram "nome", "nome#2"...
+for _k, _exs in NOVAS.items():
+    for _i, _ex in enumerate(_exs):
+        FORMAS[_k if _i == 0 else f"{_k}#{_i + 1}"] = (_ex, globals()["f_" + _k])
+
 
 def candidatas(eb):
     """{forma: [(Func, Ops)]} para as funções ainda fora de funcs.txt."""
@@ -510,12 +929,35 @@ def candidatas(eb):
     return out
 
 
+def manter_ok(novos):
+    """Roda check.py nas novas e desfaz (fonte e linha do funcs.txt) as que não dão 100%."""
+    import subprocess
+    r = subprocess.run([sys.executable, os.path.join(ROOT, "tools", "check.py")] + novos,
+                       capture_output=True, text=True)
+    ok = set(re.findall(r"^(func_[0-9A-F]{8}):\s+100\.00%\s+OK", r.stdout, re.M))
+    ruins = [n for n in novos if n not in ok]
+    for n in ruins:
+        for ext in (".c", ".cpp"):
+            src = os.path.join(ROOT, "src", n + ext)
+            if os.path.exists(src):
+                os.remove(src)
+    path = os.path.join(ROOT, "funcs.txt")
+    linhas = open(path, encoding="utf-8").readlines()
+    with open(path, "w", encoding="utf-8") as fl:
+        fl.writelines(l for l in linhas if not (l.split() and l.split()[0] in ruins))
+    if ruins:
+        print(f"{len(ruins)} desfeitas (não casaram): {' '.join(ruins)}")
+    return [n for n in novos if n in ok]
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("forma", nargs="?")
     ap.add_argument("--list", action="store_true")
     ap.add_argument("--max", type=int)
     ap.add_argument("--dry-run", action="store_true")
+    ap.add_argument("--keep-ok", action="store_true",
+                    help="confere as geradas com check.py e desfaz as que não dão 100%%")
     args = ap.parse_args()
 
     eb = Eboot(load_config()["EBOOT"])
@@ -524,7 +966,7 @@ def main():
         for k, v in sorted(cands.items(), key=lambda kv: -len(kv[1])):
             print(f"{len(v):5}  {k}")
         return
-    formas = list(FORMAS) if args.forma == "all" else [args.forma]
+    formas = list(FORMAS) if args.forma == "all" else [k for k in FORMAS if k.split("#")[0] == args.forma]
     novos = []
     for k in formas:
         gerador = FORMAS[k][1]
@@ -545,6 +987,8 @@ def main():
                     fs.write('#include "types.h"\n\n' + corpo)
             with open(os.path.join(ROOT, "funcs.txt"), "a", encoding="utf-8") as fl:
                 fl.write(f"{nome} {f.addr:08X} {f.size:X}\n")
+    if novos and args.keep_ok and not args.dry_run:
+        novos = manter_ok(novos)
     print(" ".join(novos) if args.dry_run else f"{len(novos)} funções geradas: {' '.join(novos)}")
     if novos and not args.dry_run:
         # os geradores declaram os globais localmente; isto os move para include/globals.h
