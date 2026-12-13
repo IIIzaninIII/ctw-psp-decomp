@@ -75,7 +75,7 @@ def analisar(addr):
     the vptr stores into `this`."""
     ins = ler_asm(addr)
     regs = {"$s1": ("s1", 0), "$a0": ("s1", 0)}
-    cheques = 0
+    cheques = []
     eventos = []        # (target, args, checks since the previous call, #vstores so far)
     vstores = []        # (offset, vtable)
     primeiro_beqz = next(k for k, (op, _) in enumerate(ins) if op == "beqz")
@@ -111,10 +111,13 @@ def analisar(addr):
         op, ops = ins[k]
         if op == "beqz":
             if k != primeiro_beqz and ops[0] != "$s1":
-                cheques += 1
+                cheques.append(regs.get(ops[0]))
             if k + 1 < len(ins):
                 executar(*ins[k + 1])
                 k += 1
+        elif op == "beql" and ops[1] == "$zero":
+            cheques.append(regs.get(ops[0]))
+            k += 1                      # the delay slot only runs when the branch is taken
         elif op == "jal":
             if k + 1 < len(ins):
                 executar(*ins[k + 1])
@@ -122,7 +125,7 @@ def analisar(addr):
             alvo = int(ops[0].replace("func_", ""), 16)
             args = {r: regs.get(r) for r in ("$a0", "$a1", "$a2", "$a3")}
             eventos.append((alvo, args, cheques, len(vstores)))
-            cheques = 0
+            cheques = []
             for r in ("$a0", "$a1", "$a2", "$a3", "$v0", "$t0", "$t1"):
                 regs[r] = None
         else:
@@ -131,7 +134,103 @@ def analisar(addr):
     return eventos, vstores
 
 
+def lista_livre(ins):
+    """Inline operator delete that pushes onto a free list {void* head; u16 count}: returns
+    (list address, array base or None). The base shows up when the address is built in two
+    addiu steps, which is what `&array[i]` through a local pointer gives."""
+    vals, cadeia = {}, {}
+    for op, ops in ins:
+        if op == "lui":
+            vals[ops[0]] = num(ops[1]) << 16
+            cadeia[ops[0]] = []
+        elif op == "addiu" and ops[1] in vals and ops[0] != "$sp":
+            v = (vals[ops[1]] + num(ops[2])) & 0xFFFFFFFF
+            cadeia[ops[0]] = cadeia[ops[1]] + [v]
+            vals[ops[0]] = v
+        elif op == "sh" and ops[1].startswith("4(") and ops[1][2:-1] in vals:
+            r = ops[1][2:-1]
+            c = cadeia[r]
+            return vals[r], (c[0] if len(c) >= 2 else None)
+        elif ops and ops[0] in vals and op not in ("sw", "sh", "sb", "beqz", "bnez", "jal"):
+            vals.pop(ops[0], None)
+    return None
+
+
+def delete_lista(pool, base):
+    if base is None:
+        return (f"typedef struct {{\n    void* head;\n    u16 count;\n}} G_{pool:08X};\n"
+                f"extern G_{pool:08X} D_{pool:08X};\n",
+                f"\n    void operator delete(void* p) {{\n"
+                f"        *(void**)p = D_{pool:08X}.head;\n        D_{pool:08X}.head = p;\n"
+                f"        D_{pool:08X}.count++;\n    }}")
+    if (pool - base) % 0x14:
+        raise NaoSuportado("free list index")
+    # the indexed lists form an array of 0x14-byte pools (seen at indices 1, 2, 5, 7, 9)
+    return (f"typedef struct {{\n    void* head;\n    u16 count;\n    u8 pad[0xE];\n}} G_{base:08X};\n"
+            f"extern u8 D_{base:08X}[];\n",
+            f"\n    void operator delete(void* p) {{\n"
+            f"        G_{base:08X}* fl = (G_{base:08X}*)D_{base:08X} + {(pool - base) // 0x14};\n"
+            f"        *(void**)p = fl->head;\n        fl->head = p;\n        fl->count++;\n    }}")
+
+
+def mangle_dtor(classe):
+    """EDG name of the destructor of a class (name length as a letter, A = 0)."""
+    if len(classe) >= 26:
+        raise NaoSuportado("long class name")
+    return f"__0o{chr(ord('A') + len(classe))}{classe}dtv"
+
+
+def montar_folha(addr, ins, implicito=True):
+    """Destructor with no calls: every level inline, plus an inline operator delete that pushes
+    the object onto a free list {head, u16 count}. Only matches when the most derived class's
+    destructor is implicit (with -g, compiler-generated code is all on one line, which changes
+    the scheduling), so the class is emitted through `new` and picked with // SYMBOL:."""
+    regs, stores, pool = {}, [], None
+    for op, ops in ins:
+        if op == "lui":
+            regs[ops[0]] = num(ops[1]) << 16
+        elif op == "addiu" and ops[1] in regs and ops[0] != "$sp":
+            regs[ops[0]] = (regs[ops[1]] + num(ops[2])) & 0xFFFFFFFF
+        elif op == "sw" and ops[1].endswith("($a0)") and regs.get(ops[0], 0) > 0x08000000 \
+                and ops[0] != "$a0":
+            stores.append((num(ops[1]) or 0, regs[ops[0]]))
+        elif op in ("lw", "lhu", "lh", "lbu", "andi", "addu", "move"):
+            if op == "lw" and "($a1)" in ops[1] and "$a1" in regs:
+                pool = (regs["$a1"] + (num(ops[1]) or 0)) & 0xFFFFFFFF
+            regs.pop(ops[0], None)
+    if not stores or len({o for o, _ in stores}) != 1:
+        raise NaoSuportado("leaf: vptr stores")
+    off = stores[0][0]
+    vts = [vt for _, vt in stores]          # outermost first
+    nomes = [f"C_{vt:08X}" for vt in vts]
+    out = ['#include "types.h"', f"// SYMBOL: {mangle_dtor(nomes[0])}", "",
+           "// Implicit destructor with every level inline, rebuilt by tools/gendtor.py. The most",
+           "// derived class must not declare a destructor (see the tool), so it is emitted through",
+           "// emit_vtable().", ""]
+    delete = ""
+    ll = lista_livre(ins)
+    if ll is not None:
+        decl, delete = delete_lista(*ll)
+        out.append(decl)
+    raiz = nomes[-1]
+    pad = f"    u8 pad[0x{off:X}];\n" if off else ""
+    out.append(f"class {raiz} {{\npublic:\n{pad}    virtual ~{raiz}() {{}}{delete}\n}};\n")
+    pai = raiz
+    for n in reversed(nomes[1:-1]):
+        out.append(f"class {n} : public {pai} {{\npublic:\n    virtual ~{n}() {{}}\n}};\n")
+        pai = n
+    if len(nomes) > 1:
+        dt = "" if implicito else f"public:\n    virtual ~{nomes[0]}() {{}}\n"
+        out.append(f"class {nomes[0]} : public {pai} {{\n{dt}}};\n")
+    out.append(f"{nomes[0]}* emit_vtable() {{\n    return new {nomes[0]};\n}}\n")
+    return "\n".join(out)
+
+
 def montar(addr):
+    ins = ler_asm(addr)
+    if ins and ins[0][0] == "beqz" and not any(op == "jal" for op, _ in ins):
+        # with -g the declared form keeps a nop in the first delay slot; the implicit one fills it
+        return [montar_folha(addr, ins, True), montar_folha(addr, ins, False)]
     eventos, vstores = analisar(addr)
     polimorfica = bool(vstores)
     voff, vt_proprio = vstores[0] if vstores else (None, None)
@@ -141,8 +240,19 @@ def montar(addr):
     base = None
     pool = None
     corpo_chamadas = []
-    for alvo, args, cheques, nvs in eventos:
+    for alvo, args, lista, nvs in eventos:
         a0, a1 = args.get("$a0"), args.get("$a1")
+        alvo_off = None
+        if isinstance(a0, tuple) and a0[0] in ("s1", "lw"):
+            alvo_off = a0[1]
+        cheques = sum(1 for v in lista if not (isinstance(v, tuple) and v[0] == "s1") or v[1] == alvo_off)
+        envoltorios = {}
+        for v in lista:
+            if isinstance(v, tuple) and v[0] == "s1" and alvo_off is not None and v[1] != alvo_off:
+                if not (0 <= v[1] < alvo_off):
+                    raise NaoSuportado("check outside the member")
+                envoltorios[v[1]] = envoltorios.get(v[1], 0) + 1
+        antes = len(membros)
         if alvo == DELETE:
             continue
         if alvo == POOL_FREE and a1 == ("s1", 0) and isinstance(a0, int):
@@ -182,6 +292,25 @@ def montar(addr):
             corpo_chamadas.append(alvo)     # a method called in the destructor's body
         else:
             raise NaoSuportado(f"call to {alvo:08X}")
+        if envoltorios:
+            if len(membros) != antes + 1:
+                raise NaoSuportado("wrapper without a member")
+            m = membros.pop()
+            off, tipo = m[0], m[1]
+            tam = m[2] if len(m) > 2 else TAM_MEMBRO
+            for x in sorted(envoltorios, reverse=True):         # innermost first
+                if "@" in tipo:
+                    t, arr = tipo.split(" @")
+                    decl = f"{t} m{arr};"
+                else:
+                    decl = f"{tipo} m;"
+                pad = f"    u8 pad[0x{off - x:X}];\n" if off > x else ""
+                for n in range(envoltorios[x]):
+                    W = f"W{addr:08X}_{x:X}_{n}"
+                    tipos[W] = f"class {W} {{\npublic:\n{pad}    {decl}\n    ~{W}() {{}}\n}};\n"
+                    decl, pad = f"{W} m;", ""
+                tipo, tam, off = W, tam + (off - x), x
+            membros.append((off, tipo, tam))
     if base is None and polimorfica:
         raise NaoSuportado("no base")
     # intermediate levels: own-offset vptr stores after the first one
@@ -226,6 +355,12 @@ def montar(addr):
             corpo.append(f"    {tipo} f_{off:X};")
         cur = off + tam
     extra = ""
+    ll = lista_livre(ins) if any(op == "sh" for op, _ in ins) else None
+    if ll is not None:
+        if pool is not None:
+            raise NaoSuportado("two deletes")
+        decl, extra = delete_lista(*ll)
+        out.insert(5, decl)
     if pool is not None:
         out.insert(5, f"extern u8 D_{pool:08X}[];\nvoid func_08938830(void* pool, void* p);\n")
         extra = (f"\n    void operator delete(void* p) {{\n"
@@ -255,13 +390,46 @@ def main():
         if any(os.path.exists(os.path.join(ROOT, "src", nome + e)) and not stub(nome + e) for e in (".c", ".cpp")):
             continue
         try:
-            src = montar(addr)
+            fontes = montar(addr)
         except (NaoSuportado, Exception) as e:  # noqa: BLE001
             falhas.append((nome, str(e)))
             continue
+        if isinstance(fontes, str):
+            fontes = [fontes] + variante_implicita(fontes)
         if args.dry_run:
-            print(f"// ===== {nome}\n{src}")
+            print(f"// ===== {nome}\n{fontes[0]}")
             continue
+        r = None
+        for src in fontes:
+            r = tentar(nome, addr, src)
+            if r is None:
+                ok.append(nome)
+                break
+        else:
+            falhas.append((nome, r))
+    print(f"{len(ok)} matched: {' '.join(ok)}")
+    for nome, msg in falhas:
+        print(f"  skipped {nome}: {msg}")
+
+
+def variante_implicita(src):
+    """Same class, but with the destructor left implicit (compiler-generated: with -g its code
+    gets no line breaks, which changes the scheduling). Emitted through an explicit call."""
+    m = re.search(r"^(\w+)::~\1\(\) \{\n\}\n", src, re.M)
+    if not m:
+        return []
+    C = m.group(1)
+    if len(C) >= 26:
+        return []
+    src = src.replace(m.group(0), f"void emit_dtor({C}* p) {{\n    p->{C}::~{C}();\n}}\n")
+    src = re.sub(rf"\n    (virtual )?~{C}\(\);", "", src)
+    linhas = src.split("\n", 1)
+    return [linhas[0] + f"\n// SYMBOL: {mangle_dtor(C)}\n" + linhas[1]]
+
+
+def tentar(nome, addr, src):
+    """Writes src, checks it, and returns None when it matches (otherwise undoes and returns why)."""
+    if True:
         for e in (".c", ".cpp"):
             p = os.path.join(ROOT, "src", nome + e)
             if os.path.exists(p):
@@ -273,14 +441,10 @@ def main():
         r = subprocess.run([sys.executable, os.path.join(ROOT, "tools", "check.py"), nome],
                            capture_output=True, text=True).stdout.strip().splitlines()
         if r and "100.00%" in r[-1]:
-            ok.append(nome)
-        else:
-            os.remove(os.path.join(ROOT, "src", nome + ".cpp"))
-            desregistrar(nome)
-            falhas.append((nome, r[-1] if r else "?"))
-    print(f"{len(ok)} matched: {' '.join(ok)}")
-    for nome, msg in falhas:
-        print(f"  skipped {nome}: {msg}")
+            return None
+        os.remove(os.path.join(ROOT, "src", nome + ".cpp"))
+        desregistrar(nome)
+        return r[-1] if r else "?"
 
 
 def fn_nome(a):
@@ -288,7 +452,7 @@ def fn_nome(a):
 
 
 def pool_usado(src):
-    return "extern u8 D_" in src
+    return "extern " in src and " D_" in src
 
 
 def stub(arquivo):

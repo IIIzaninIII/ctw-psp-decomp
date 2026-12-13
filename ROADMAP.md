@@ -154,6 +154,10 @@ Exit criterion: ≥ 90% of class A matched; main structs in `include/`.
     `tools/gendtor.py` rebuilds destructors from their assembly (members, arrays, base chains,
     pool `operator delete`, non-polymorphic classes) and keeps only what matches: 118 functions.
     In all, 119 new functions at 100% (2,523).
+12. Batch 8, destructors again: the leaf-destructor puzzle was the implicit vs declared
+    destructor (`-g` line information changes the first delay slot). `gendtor.py` now handles
+    free-list `operator delete`s (global or pool array), wrappers around members (checks on
+    another address), `beql` checks and both implicit/declared forms: 177 functions (2,700).
 
 ## Next steps
 
@@ -162,7 +166,7 @@ Exit criterion: ≥ 90% of class A matched; main structs in `include/`.
   subclasses' own virtual methods (their vtables are listed by the script in batch 5).
 - Solve the `new Slot(this)` problem (README, open problem): it unblocks every `Owned` class.
 - `gendtor.py` skips ~250 destructors: mostly bodies with real logic (calls other than member
-  and base destructors), and the free-list leaf destructors (README, open problem 2).
+  and base destructors).
 - The only libc is `0x08B10000`–`0x08B14CE4` (SN: `abs`, `rand`, `memset`, `memcpy`…), followed
   by the GCC libraries (class L); mark it as a library rather than decompile it.
 

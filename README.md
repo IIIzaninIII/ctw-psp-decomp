@@ -14,17 +14,17 @@ _Updated 2026-12-12 with `tools/progress.py --readme`. Counts game code only (GC
 
 | | Progress | |
 |---|---|---:|
-| **Code bytes** | `▌░░░░░░░░░░░░░░░░░░░░░░░░` **2.32%** | 74,592 of 3,222,044 |
-| **Functions** | `█████▏░░░░░░░░░░░░░░░░░░░` **20.99%** | 2,523 of 12,021 |
+| **Code bytes** | `▋░░░░░░░░░░░░░░░░░░░░░░░░` **2.97%** | 95,800 of 3,222,044 |
+| **Functions** | `█████▌░░░░░░░░░░░░░░░░░░░` **22.46%** | 2,700 of 12,021 |
 
 ### By function class
 
 | Class | Functions | Bytes |
 |---|---|---|
-| A. Leaves (no stack, calls or FPU) | `███████▌░░░░░░░` 50.4% (1,407/2,789) | `██▍░░░░░░░░░░░░` 16.1% |
+| A. Leaves (no stack, calls or FPU) | `███████▋░░░░░░░` 51.5% (1,435/2,789) | `██▊░░░░░░░░░░░░` 18.4% |
 | B. Leaves with FPU/VFPU | `█▋░░░░░░░░░░░░░` 11.4% (8/70) | `░░░░░░░░░░░░░░░` 0.4% |
-| C. Small (≤ 0x80) with calls | `███▊░░░░░░░░░░░` 25.4% (1,071/4,218) | `██▍░░░░░░░░░░░░` 16.5% |
-| D. Medium (≤ 0x200) | `▏░░░░░░░░░░░░░░` 1.1% (37/3,479) | `▏░░░░░░░░░░░░░░` 0.8% |
+| C. Small (≤ 0x80) with calls | `████▏░░░░░░░░░░` 27.6% (1,166/4,218) | `███░░░░░░░░░░░░` 20.2% |
+| D. Medium (≤ 0x200) | `▍░░░░░░░░░░░░░░` 2.6% (91/3,479) | `▎░░░░░░░░░░░░░░` 1.7% |
 | E. Large (> 0x200) | `░░░░░░░░░░░░░░░` 0.0% (0/1,465) | `░░░░░░░░░░░░░░░` 0.0% |
 
 ### [Roadmap](ROADMAP.md) phases
@@ -32,10 +32,10 @@ _Updated 2026-12-12 with `tools/progress.py --readme`. Counts game code only (GC
 | Phase | Status |
 |---|---|
 | 0. Infrastructure (git, function map, progress, C++, shared headers) | ✅ done |
-| 1. Leaves (class A) | 🔄 in progress (50.4% of functions, 16.1% of bytes) |
-| 2. Small functions with calls (classes B and C) | 🔄 in progress (25.2% of functions, 15.7% of bytes) |
+| 1. Leaves (class A) | 🔄 in progress (51.5% of functions, 18.4% of bytes) |
+| 2. Small functions with calls (classes B and C) | 🔄 in progress (27.4% of functions, 19.3% of bytes) |
 | 3. Known libraries (TinyXML, GameSpy) | ⏳ not started |
-| 4. Medium and large functions (classes D and E) | 🔄 in progress (0.7% of functions, 0.3% of bytes) |
+| 4. Medium and large functions (classes D and E) | 🔄 in progress (1.8% of functions, 0.5% of bytes) |
 | 5. Overlays (166) | ⏳ not started |
 | 6. Byte-identical EBOOT rebuild | ⏳ not started |
 <!-- progresso:fim -->
@@ -178,10 +178,16 @@ the same flags.
   `include/task.h`). Destructors are not always in slot 0.
 - **Arrays of objects** are destroyed by the runtime helper `func_08B15514(array, count, size,
   dtor, 0, 0)`; a class-specific `operator delete` shows up as `func_08938830(&pool, this)`.
-- **Open problem 2**: leaf destructors (no calls) whose `operator delete` pushes onto a free list
-  match except for the first delay slot (`lui` hoisted into it in the game). Even emitting the
-  destructor as a real implicit one in `linkonce.t` (`// SYMBOL:`) does not change it. Best attempt
-  so far: 27 functions of this kind (e.g. `func_08B32000`).
+- **Implicit or declared destructor? Look at the first delay slot.** With `-g`, code the compiler
+  generates itself (an implicit destructor) carries no line breaks, so the scheduler may fill the
+  delay slot of the first `beqz` with the next `lui`; a destructor written in the source (even an
+  empty `~C() {}`) leaves a `nop` there. To get an implicit one, leave the destructor out of the
+  class, make the compiler emit it (`new C` or `p->C::~C()`) and point `check.py` at it with
+  `// SYMBOL: __0o<len><name>dtv` (`func_08B32000` vs `func_08B1A61C`).
+- **Free lists**: many classes have an inline `operator delete` that pushes the object onto a list
+  `{void* head; u16 count;}`: either a global of its own (`D_08C10960`) or an entry of the array of
+  0x14-byte pools at `D_08C10C58`, written as `G* fl = (G*)D_08C10C58 + i;` (that is what splits the
+  address into two `addiu`s).
 - **Open problem**: `new Slot(this)` (`include/task.h`) compiles with the result's 0 and every
   live value kept in `$s` registers, while the game keeps them in stack slots across the pool
   call (`src/func_08A36288.cpp` is the smallest case). It blocks every constructor of an `Owned`

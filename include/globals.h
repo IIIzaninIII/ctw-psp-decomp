@@ -241,7 +241,13 @@ typedef struct {
 extern G_08C0D938 D_08C0D938;
 
 extern u8 D_08C10948[];
-extern u8 D_08C10960[];
+// 0x08C10960
+typedef struct {
+    void* head;             // 0x0
+    u16 count;              // 0x4
+} G_08C10960;
+extern G_08C10960 D_08C10960;
+
 extern u8 D_08C10978[];
 extern u8 D_08C109B8[];
 extern u8 D_08C109E0[];
@@ -266,7 +272,13 @@ typedef struct {
 extern G_08C11058 D_08C11058;
 
 extern u8 D_08C110E0[];
-extern u8 D_08C110F8[];
+// 0x08C110F8
+typedef struct {
+    void* head;             // 0x0
+    u16 count;              // 0x4
+} G_08C110F8;
+extern G_08C110F8 D_08C110F8;
+
 extern u8 D_08C11110[];
 extern u8 D_08C11138[];
 extern u8 D_08C11248[];
@@ -302,6 +314,13 @@ typedef struct {
 } G_08C11258;
 extern G_08C11258 D_08C11258;
 
+// 0x08C11EA8
+typedef struct {
+    void* head;             // 0x0
+    u16 count;              // 0x4
+} G_08C11EA8;
+extern G_08C11EA8 D_08C11EA8;
+
 extern u8 D_08C11EC0[];
 extern u8 D_08C11EE0[];
 // 0x08C16478
@@ -314,6 +333,13 @@ typedef struct {
 extern G_08C16478 D_08C16478;
 
 extern u8 D_08C16DB0[];
+// 0x08C16E00
+typedef struct {
+    void* head;             // 0x0
+    u16 count;              // 0x4
+} G_08C16E00;
+extern G_08C16E00 D_08C16E00;
+
 extern u8 D_08C16E18[];
 extern Pair D_08C16E50;
 extern u8 D_08C16E88[];
@@ -388,7 +414,20 @@ typedef struct {
 } G_08C20390;
 extern G_08C20390 D_08C20390;
 
-extern u8 D_08C20588[];
+// 0x08C20570
+typedef struct {
+    void* head;             // 0x0
+    u16 count;              // 0x4
+} G_08C20570;
+extern G_08C20570 D_08C20570;
+
+// 0x08C20588
+typedef struct {
+    void* head;             // 0x0
+    u16 count;              // 0x4
+} G_08C20588;
+extern G_08C20588 D_08C20588;
+
 extern u8 D_08C205A0[];
 extern u8 D_08C205B8[];
 extern u8 D_08C205D0[];
@@ -448,7 +487,13 @@ extern Pair D_08D575F8;
 extern Pair D_08D57600;
 extern u8 D_08D57E58[];
 extern Pair D_08D57E60;
-extern u8 D_08D57E98[];
+// 0x08D57E98
+typedef struct {
+    void* head;             // 0x0
+    u16 count;              // 0x4
+} G_08D57E98;
+extern G_08D57E98 D_08D57E98;
+
 extern Pair D_08D58F00;
 extern u8 D_08D58F08[];
 extern u8 D_08D58F10[];
