@@ -180,6 +180,14 @@ Exit criterion: ≥ 90% of class A matched; main structs in `include/`.
     copied member by member through its address; an inline `mk()` returning the struct gets
     the frame right but not the copy), `func_088B16C4` (the global's `lui` sits in the branch
     delay slot, 9 functions) and `func_089382DC` (virtual call on a global object, 3).
+17. Phase 1 by hand (class A leaves), with a scratch batch script (write, check, undo).
+    Conditional moves (`beql`/`bnel` with the value in the delay slot) come from a ternary whose
+    other value is a *variable*: `s32 m = 2; f = f > m ? f : m;`, `s32 d = -1; x - (*p ? (*p)->f : d)`.
+    `r = 1; if (c) r = 0;` gives the `ori 1` in the delay slot and the `ori 0` after it. A
+    constant that is materialized before the first store (`addiu a1,-1; sw zero; sw a1`) is a
+    local (`s32 m = -1;`). Indexing with the base computed first (`addiu; sll; addu`) is a
+    pointer local (`T* q = p->arr; q[i]`). Open: arrays of structs as globals (the header only
+    has u8[]; a cast flips the addu operands): `func_08ABD0F0`, `func_08A3EB9C`.
 
 ## Next steps
 

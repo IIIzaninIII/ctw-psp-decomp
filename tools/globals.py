@@ -111,6 +111,8 @@ for nome, us in sorted(usos.items()):
         tipos = {i.strip() for _, k, i in us if k == "array"} - {"u8"}
         if len(tipos) > 1:
             problemas.append((nome, f"arrays {tipos}", us))
+        if tipos - set(TAM) - {"void*"}:
+            problemas.append((nome, f"array de tipo local {tipos} (use u8[] e um cast)", us))
         final[nome] = ("array", sorted(tipos)[0] if tipos else "u8")
 
 locais = sorted({os.path.basename(p) for us in usos.values() for p, _, _ in us

@@ -84,6 +84,7 @@ extern u8 D_08B4ADD0[];
 extern u8 D_08B4ADE0[];
 extern u8 D_08B4AE48[];
 extern u8 D_08B4BD38[];
+extern u8 D_08B4C730[];
 extern u8 D_08B4CFC0[];
 extern u8 D_08B518F8[];
 extern u8 D_08B525D0[];
@@ -101,7 +102,11 @@ extern u8 D_08B54390;
 extern u8 D_08B54468;
 extern u8 D_08B54470[];
 extern u8 D_08B54568[];
+extern u8 D_08B54578;
+extern u8 D_08B54579;
 extern u8 D_08B545B0;
+extern u8 D_08B545B4;
+extern u8 D_08B545B5;
 extern u16 D_08B54608;
 extern u32 D_08B54610;
 extern u32 D_08B54618;
@@ -113,6 +118,7 @@ extern u8 D_08B58E74;
 extern u32 D_08B58F88;
 extern u8 D_08B58FA6;
 extern s32 D_08B58FB4;
+extern u32 D_08B58FD4;
 extern u32 D_08B58FE8;
 extern u32 D_08B59084;
 extern u32 D_08B59088;
@@ -156,6 +162,7 @@ extern u8 D_08B5B9D0[];
 extern u8 D_08B5BA98[];
 extern u8 D_08B5BAD8[];
 extern void* D_08B5BAE8;
+extern u8 D_08B5BB00[];
 extern u8 D_08B5BBF8[];
 extern u8 D_08B5BC18[];
 extern u8 D_08B5BC28[];
@@ -170,6 +177,7 @@ extern u32 D_08B5C2D8;
 extern u8 D_08B5C31C;
 extern u8 D_08B5C31D;
 extern u8 D_08B5C324;
+extern s32 D_08B5C328;
 extern u32 D_08B655B8;
 extern u8 D_08B656F0;
 extern u8 D_08B656F1[];
@@ -177,9 +185,11 @@ extern u8 D_08B65710[];
 extern u8 D_08B66C36;
 extern u8 D_08B66C37;
 extern u8 D_08B66C58[];
+extern s32 D_08B66C80[];
 extern u8 D_08B66CF0[];
 extern u8 D_08B66D22[];
 extern u8 D_08B67214[];
+extern s32 D_08B67228;
 extern u8 D_08B6722C[];
 extern void* D_08B6B1E4;
 extern u8 D_08B6BAB8[];
@@ -198,12 +208,15 @@ extern u8 D_08B777BC[];
 extern u8 D_08B77AAC[];
 extern u8 D_08B77C2C[];
 extern u8 D_08B780E4[];
+extern u8 D_08B7818C[];
 extern u8 D_08B7E084[];
 extern u8 D_08B80ACC[];
 extern u8 D_08B81394[];
 extern u8 D_08B82564[];
 extern u8 D_08B826B4[];
 extern u8 D_08B82734[];
+extern u8 D_08B838AC[];
+extern u8 D_08B85FA4[];
 extern u8 D_08B864FC[];
 extern u8 D_08B865AC[];
 extern u8 D_08B87314[];
@@ -214,6 +227,7 @@ extern u8 D_08BC80B4[];
 extern void* D_08BC80C4;
 extern void* D_08BC80D8;
 extern s32 D_08BC812C;
+extern void* D_08BC8138;
 extern u8 D_08BC8140[];
 extern u8 D_08BC814C[];
 extern u32 D_08BC8164;
@@ -376,6 +390,7 @@ extern u8 D_08C10E78[];
 typedef struct {
     u8 pad0[0xC];
     u32 f_C;                // 0xC
+    u32 f_10;               // 0x10
 } G_08C11058;
 extern G_08C11058 D_08C11058;
 
@@ -461,6 +476,13 @@ extern u8 D_08C16E40[];
 extern Pair D_08C16E50;
 extern u8 D_08C16E88[];
 extern u8 D_08C17298[];
+// 0x08C18008
+typedef struct {
+    u8 pad0[0xF8];
+    s32 f_F8;               // 0xF8
+} G_08C18008;
+extern G_08C18008 D_08C18008;
+
 extern u8 D_08C181B0[];
 extern u8 D_08C181C8[];
 // 0x08C19298
@@ -484,7 +506,13 @@ typedef struct {
 } G_08C1BDF0;
 extern G_08C1BDF0 D_08C1BDF0;
 
-extern u8 D_08C1CB88[];
+// 0x08C1CB88
+typedef struct {
+    u8 pad0[0x1C];
+    s32 f_1C;               // 0x1C
+} G_08C1CB88;
+extern G_08C1CB88 D_08C1CB88;
+
 extern Pair D_08C1CC70;
 extern u8 D_08C1CC78[];
 extern u8 D_08C1CCA0[];
@@ -514,6 +542,20 @@ extern Pair D_08C1FCB8;
 extern Pair D_08C1FCC0;
 extern u8 D_08C1FCC8[];
 extern Pair D_08C1FCE0;
+// 0x08C1FCE8
+typedef struct {
+    u8 pad0[0xD4];
+    s32 f_D4;               // 0xD4
+} G_08C1FCE8;
+extern G_08C1FCE8 D_08C1FCE8;
+
+// 0x08C1FDC0
+typedef struct {
+    u8 pad0[0xD4];
+    s32 f_D4;               // 0xD4
+} G_08C1FDC0;
+extern G_08C1FDC0 D_08C1FDC0;
+
 extern u8 D_08C1FE98[];
 extern Pair D_08C1FEA0;
 extern Pair D_08C1FEA8;
@@ -592,7 +634,13 @@ extern Pair D_08D53120;
 extern u8 D_08D53128[];
 extern Pair D_08D53228;
 extern Pair D_08D53230;
-extern u8 D_08D53238[];
+// 0x08D53238
+typedef struct {
+    s32 f_0;                // 0x0
+    s32 f_4;                // 0x4
+} G_08D53238;
+extern G_08D53238 D_08D53238;
+
 extern Pair D_08D53240;
 extern Pair D_08D53248;
 extern u8 D_08D53E50[];
@@ -660,7 +708,7 @@ typedef struct {
 extern G_08D58EE8 D_08D58EE8;
 
 extern Pair D_08D58F00;
-extern u8 D_08D58F08[];
+extern s32 D_08D58F08[];
 extern u8 D_08D58F10[];
 extern u8 D_08D58F40[];
 extern u8 D_08D58F58[];
@@ -671,6 +719,7 @@ extern u8 D_08D58FB8[];
 extern u8 D_08D58FD0[];
 extern u8 D_08D58FE8[];
 extern u8 D_08D59000[];
+extern s32 D_08D59020[];
 extern u8 D_08D59028[];
 extern u8 D_08D59080[];
 extern Pair D_08D590A8;
