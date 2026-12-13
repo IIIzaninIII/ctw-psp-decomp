@@ -32,6 +32,7 @@ extern u8 D_08B21FEC[];
 extern u8 D_08B2240C[];
 extern u8 D_08B25AA8[];
 extern u8 D_08B287E4[];
+extern u8 D_08B36228[];
 extern u8 D_08B3E6B8[];
 extern u8 D_08B3E728[];
 extern u8 D_08B3EBB8[];
@@ -115,9 +116,17 @@ extern u8 D_08B58830[];
 extern u8 D_08B58840;
 extern u8 D_08B588B8[];
 extern u8 D_08B58E74;
+extern s32 D_08B58F38;
 extern u32 D_08B58F88;
 extern u8 D_08B58FA6;
 extern s32 D_08B58FB4;
+// 0x08B58FBC
+typedef struct {
+    void* f_0;              // 0x0
+    void* f_4;              // 0x4
+} G_08B58FBC;
+extern G_08B58FBC D_08B58FBC;
+
 extern u32 D_08B58FD4;
 extern u32 D_08B58FE8;
 extern u32 D_08B59084;
@@ -129,6 +138,7 @@ extern u32 D_08B59098;
 extern u32 D_08B5909C;
 extern u32 D_08B590A0;
 extern u32 D_08B590A4;
+extern u8 D_08B590A8;
 extern u8 D_08B590B0[];
 extern u8 D_08B59110[];
 extern u8 D_08B5935C[];
@@ -195,6 +205,7 @@ extern void* D_08B6B1E4;
 extern u8 D_08B6BAB8[];
 extern u8 D_08B6E778[];
 extern u8 D_08B6EC40[];
+extern u8 D_08B6FA00[];
 extern u8 D_08B714D8[];
 extern u8 D_08B747E0[];
 extern u8 D_08B74B40[];
@@ -215,10 +226,12 @@ extern u8 D_08B81394[];
 extern u8 D_08B82564[];
 extern u8 D_08B826B4[];
 extern u8 D_08B82734[];
+extern u8 D_08B82C5C[];
 extern u8 D_08B838AC[];
 extern u8 D_08B85FA4[];
 extern u8 D_08B864FC[];
 extern u8 D_08B865AC[];
+extern u8 D_08B86BFC[];
 extern u8 D_08B87314[];
 extern u8 D_08B8733C[];
 extern u8 D_08B8738C[];
@@ -226,6 +239,7 @@ extern u8 D_08BC80B1[];
 extern u8 D_08BC80B4[];
 extern void* D_08BC80C4;
 extern void* D_08BC80D8;
+extern s16 D_08BC8108;
 extern s32 D_08BC812C;
 extern void* D_08BC8138;
 extern u8 D_08BC8140[];
@@ -628,6 +642,16 @@ extern Pair D_08C20D88;
 extern u8 D_08C20D90[];
 extern u8 D_08C20DE8[];
 extern Pair D_08C20DF0;
+extern u8 D_08C20E00[];
+extern u8 D_08CB9E00[];
+// 0x08D53100
+typedef struct {
+    s32 f_0;                // 0x0
+    s32 f_4;                // 0x4
+    s32 c;                  // 0x8
+} G_08D53100;
+extern G_08D53100 D_08D53100;
+
 extern Pair D_08D53110;
 extern Pair D_08D53118;
 extern Pair D_08D53120;
