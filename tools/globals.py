@@ -124,6 +124,16 @@ for nome, us in sorted(usos.items()):
             problemas.append((nome, f"array de tipo local {tipos} (use u8[] e um cast)", us))
         final[nome] = ("array", sorted(tipos)[0] if tipos else "u8")
 
+# globals that another header (include/*.h other than globals.h) already declares keep
+# that declaration's shape: here only u8[] is compatible
+import glob as _glob
+for h in _glob.glob(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "include", "*.h")):
+    if h.endswith("globals.h"):
+        continue
+    for m in re.finditer(r"extern\s+u8\s+(D_[0-9A-F]{8})\s*\[\]", open(h, encoding="utf-8", errors="replace").read()):
+        if m.group(1) in final and final[m.group(1)] != ("array", "u8"):
+            problemas.append((m.group(1), f"declarado como u8[] em {os.path.basename(h)}; use um cast", usos[m.group(1)]))
+
 locais = sorted({os.path.basename(p) for us in usos.values() for p, _, _ in us
                  if not p.endswith("globals.h")})
 if problemas:
