@@ -919,7 +919,13 @@ extern u8 D_08C20DE8[];
 extern Pair D_08C20DF0;
 extern u8 D_08C20E00[];
 extern u8 D_08CB9E00[];
+extern u8 D_08D52EC0;
+extern u8 D_08D52F00;
 extern s8 D_08D52F40;
+extern u8 D_08D52F80;
+extern u8 D_08D52FC0;
+extern u8 D_08D53040;
+extern u8 D_08D53080;
 // 0x08D53100
 typedef struct {
     s32 f_0;                // 0x0

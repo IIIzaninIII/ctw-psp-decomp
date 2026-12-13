@@ -14,8 +14,8 @@ _Updated 2026-12-13 with `tools/progress.py --readme`. Counts game code only (GC
 
 | | Progress | |
 |---|---|---:|
-| **Code bytes** | `█▊░░░░░░░░░░░░░░░░░░░░░░░` **7.44%** | 239,788 of 3,222,044 |
-| **Functions** | `██████████▋░░░░░░░░░░░░░░` **42.81%** | 5,146 of 12,021 |
+| **Code bytes** | `█▉░░░░░░░░░░░░░░░░░░░░░░░` **7.57%** | 243,796 of 3,222,044 |
+| **Functions** | `██████████▊░░░░░░░░░░░░░░` **43.20%** | 5,193 of 12,021 |
 
 ### By function class
 
@@ -23,7 +23,7 @@ _Updated 2026-12-13 with `tools/progress.py --readme`. Counts game code only (GC
 |---|---|---|
 | A. Leaves (no stack, calls or FPU) | `████████████▏░░` 80.9% (2,256/2,789) | `██████▍░░░░░░░░` 42.9% |
 | B. Leaves with FPU/VFPU | `███▊░░░░░░░░░░░` 25.7% (18/70) | `▎░░░░░░░░░░░░░░` 2.4% |
-| C. Small (≤ 0x80) with calls | `█████████▎░░░░░` 62.3% (2,627/4,218) | `███████▌░░░░░░░` 50.0% |
+| C. Small (≤ 0x80) with calls | `█████████▌░░░░░` 63.4% (2,674/4,218) | `███████▋░░░░░░░` 51.4% |
 | D. Medium (≤ 0x200) | `█░░░░░░░░░░░░░░` 7.0% (245/3,479) | `▋░░░░░░░░░░░░░░` 4.8% |
 | E. Large (> 0x200) | `░░░░░░░░░░░░░░░` 0.0% (0/1,465) | `░░░░░░░░░░░░░░░` 0.0% |
 
@@ -33,7 +33,7 @@ _Updated 2026-12-13 with `tools/progress.py --readme`. Counts game code only (GC
 |---|---|
 | 0. Infrastructure (git, function map, progress, C++, shared headers) | ✅ done |
 | 1. Leaves (class A) | 🔄 in progress (80.9% of functions, 42.9% of bytes) |
-| 2. Small functions with calls (classes B and C) | 🔄 in progress (61.7% of functions, 47.7% of bytes) |
+| 2. Small functions with calls (classes B and C) | 🔄 in progress (62.8% of functions, 49.0% of bytes) |
 | 3. Known libraries (TinyXML, GameSpy) | ⏳ not started |
 | 4. Medium and large functions (classes D and E) | 🔄 in progress (5.0% of functions, 1.5% of bytes) |
 | 5. Overlays (166) | ⏳ not started |
@@ -61,6 +61,7 @@ _Updated 2026-12-13 with `tools/progress.py --readme`. Counts game code only (GC
 | `tools/genfamilies.py` | generates C for families of functions with the same shape (wrappers, getters, flags…) |
 | `tools/triage.py` | ranks the unmatched functions into `build/queue.txt`: clone families first, then by effort; flags `cpp`, `jtbl`, `fpu`, `vfpu`; `--family HASH` lists one family |
 | `tools/draft.py` | first-draft C from m2c, with data addresses as `D_` globals and jump tables recovered; `--write` (`--cpp`) puts it in `src/` |
+| `tools/genclone.py` | generates the clones of a matched function (same shape): diffs their asm and rewrites names, globals and offsets in the source; keeps only 100% |
 | `tools/permute.py` | sets up and runs decomp-permuter on a C function (`--run`, `--debug`); for the last few % of register/order problems |
 | `ext/` | m2c and decomp-permuter, cloned by `setup.sh` (not in git) |
 
@@ -101,6 +102,7 @@ python tools/scan.py --list A --max 0x30   # next candidates: small leaf functio
 python tools/triage.py --top 40         # work queue: families first, then cheapest functions
 python tools/draft.py func_X --write    # m2c draft into src/ (fix the types, then check.py)
 python tools/permute.py func_X --run --stop-on-zero   # permuter on a C function at 85%+
+python tools/genclone.py func_X         # after a match: generate the rest of its family
 ```
 
 Notes on the new tools:

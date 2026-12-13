@@ -40,7 +40,8 @@ def symbolize(asm):
     for k, l in enumerate(lines):
         m = LINE.match(l)
         if not m:
-            hi.clear()  # label: control flow may join here
+            if l.startswith(".L"):
+                hi.clear()  # label: control flow may join here
             continue
         pre, op, sp, args = m.groups()
         if op == "lui":
@@ -67,8 +68,9 @@ def symbolize(asm):
         first = args.split(",")[0].strip()
         if first in hi and op not in ("sw", "sh", "sb", "swc1") and not op.startswith("b"):
             hi.pop(first, None)
-        if op in ("jal", "jalr"):
-            hi.clear()
+        if op in ("jal", "jalr"):  # calls clobber the caller-saved registers only
+            for r in [r for r in hi if not re.match(r"\$(s\d|fp|sp|gp)$", r)]:
+                del hi[r]
     return "\n".join(lines) + "\n"
 
 

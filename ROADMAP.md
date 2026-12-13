@@ -10,7 +10,7 @@ see `funcs_all.txt`). Official progress is `tools/progress.py`, measured in byte
 |---|---|
 | Main `.text` | `0x08804040`–`0x08B34E1C`, 3.35 MB |
 | Functions (refined map, `funcs_all.txt`) | 12,192, of which 171 are GCC libraries (class L) |
-| Matched (100%) | 5,146 of 12,021 game functions (239,788 bytes, 7.44% of the target; `tools/progress.py`) |
+| Matched (100%) | 5,193 of 12,021 game functions (243,796 bytes, 7.57% of the target; `tools/progress.py`) |
 | By class | A 79.0%, B 25.7%, C 62.3%, D 7.0%, E 0% of functions (live table in the README) |
 | Sources | 4,306 `.c` + 803 `.cpp` in `src/`; 705 globals in `include/globals.h` |
 | Local compiler | `pspsnc` 1.2.7503.0 working through WSL (`check.py`) |
@@ -232,6 +232,19 @@ Status (2026-12-13): class C at 62.3% (2,627/4,218), class B at 25.7% (18/70).
     Triage of what is left: 6,928 functions, 2.99 MB; 2,793 of them (1.76 MB, 59%) carry the
     C++ signature, 170 have jump tables, 329 FPU, 50 VFPU/unknown opcodes; clone families
     cover only 754 functions (172 KB). So the bulk is one-of-a-kind code: drafts, not generators.
+20. Families from the queue (2026-12-13): `tools/genclone.py` generates the clones of a matched
+    function and declares the new globals; `draft.py` fixed (a `nop` line reset its `lui`
+    tracking; calls no longer drop `$s` registers). 47 functions from 6 families: bitfield
+    handle copy (`08829F60`, 9), deleting destructor with the vptr at a data offset
+    (`0891ADF8`, 10), global object release (`08912AC0`, 6), C++ counting loop (`08A3B450`, 6),
+    callback between two calls (`08AE1A64`, 6), double getter call (`08876D6C`, 10; the
+    permuter showed that a copy of `p` fills the delay slot).
+    Parked after several shapes (see the list in item 18 for the same patterns):
+    `0881E470` (39, struct by value: C++ `W` with a pointer copy reaches 57%, frame 0x10 short;
+    permuter best 90), `08812844` (11, fixed-point `Vec2 * Fx` with copy constructors),
+    `08A10A54` (5, virtual #30 with a one-word value: 88.9%, the copy sits 4 bytes too low),
+    `08838624` (6, id-handle constructor: SN folds `id = -1` then `ok()`, the game reloads it),
+    `08912A34` (`new T(buf)` with the result kept on the stack, the pool-factory pattern).
 
 ## Next steps
 

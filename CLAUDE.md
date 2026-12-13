@@ -8,7 +8,7 @@ Matching decompilation of GTA: Chinatown Wars (PSP, US). Read the README before 
   `tools/draft.py func_ADDRESS --write` (m2c draft) → fix types → `tools/check.py func_ADDRESS`.
 - Stuck at 85%+ in a C source: `tools/permute.py func_ADDRESS --run --stop-on-zero` (time-box it),
   then reduce the permuter's change to the minimum that still matches. When one member of a
-  family matches, generate the rest (`triage.py --family HASH`) and keep only what is 100%.
+  family matches, run `tools/genclone.py func_ADDRESS` (writes the clones, keeps only 100%).
 - Goal for each function: `100.00%  OK`. Use `check.py -d` to see the diff.
 - Order: follow the queue (families, then bytes per effort). Jump tables already work in
   `check.py`. Leave tail calls (branches out of the function) and the overlays for later.
