@@ -183,6 +183,7 @@ extern u8 D_08B5BC18[];
 extern u8 D_08B5BC28[];
 extern u8 D_08B5C230[];
 extern s32 D_08B5C270;
+extern u8 D_08B5C275;
 extern u32 D_08B5C278;
 extern s32 D_08B5C27C;
 extern s32 D_08B5C280;

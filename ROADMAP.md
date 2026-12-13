@@ -191,6 +191,10 @@ Exit criterion: ≥ 90% of class A matched; main structs in `include/`.
     `if (c) return 1; return 0;` gives the `b`/`ori 1` shape; an early `if (c) return;` gives
     `beqz; nop; b end; nop`. Struct globals: one field per line (`globals.py` cannot read
     `s32 a, b, c;` and writes an empty struct).
+    Globals and local types: a source must never give a global a file-local type (`T*`, a
+    struct field `E*`); declare it `void*`/`u8[]` and cast, e.g. `((G*)D_X)->e[i]` with a
+    local `G` (same code as a typed struct global). `globals.py` now refuses this, and a
+    field already named in the header keeps that name.
 
 ## Next steps
 

@@ -1,0 +1,4 @@
+#include "types.h"
+
+typedef struct { u8* p; s32 n; } S;
+void* func_08B1D660(S* s) { u8* r; if (s->n == 0) { return 0; } s->n--; r = s->p; s->p = r + 0x1c; return r; }
