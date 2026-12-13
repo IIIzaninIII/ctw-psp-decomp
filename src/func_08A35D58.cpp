@@ -1,19 +1,14 @@
 #include "types.h"
 
-// NONMATCHING (11%): insere n antes de l numa lista duplamente ligada, em que l vem de um
-// ponteiro para a parte "Link" (offset 8) do objeto. O alvo subtrai o 8 por registrador
-// ("addiu $a2, $zero, 8; subu") e relê l->prev depois de gravar n->prev. Tentado: cast de
-// ponteiro em C (addiu -8), static_cast de referência C++ (igual), variável local para o 8,
-// método na base (this ajustado vira offsets 0/4).
-struct Node;
-struct Base0 { s32 a, b; };
-struct Link { Node* next; Node* prev; };
-struct Node : public Base0, public Link { };
+// Inserts n before l in a doubly linked list; l arrives as a pointer to the object's "Link"
+// part (offset 8). The 8 is subtracted through a register because the offset is a
+// hand-written offsetof (&((T*)0)->m), which pspsnc does not fold.
+struct Node { s32 a, b; Node* next; Node* prev; };
 
-void func_08A35D58(Link& lk, Node* n) {
-    Node& l = static_cast<Node&>(lk);
-    n->next = &l;
-    n->prev = l.prev;
-    l.prev->next = n;
-    l.prev = n;
+void func_08A35D58(Node** lk, Node* n) {
+    Node* l = (Node*)((u8*)lk - (u32)&((Node*)0)->next);
+    n->prev = l->prev;
+    n->next = l;
+    l->prev->next = n;
+    l->prev = n;
 }
