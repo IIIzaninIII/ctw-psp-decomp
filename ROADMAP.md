@@ -1,6 +1,6 @@
 # Roadmap
 
-Snapshot as of 2026-12-12 and a phased plan. Numbers come from the function map in
+Snapshot as of 2026-12-13 and a phased plan. Numbers come from the function map in
 `tools/scan.py` (split at `jr $ra`, refined with `jal` targets, vtables, pointers and jump tables;
 see `funcs_all.txt`). Official progress is `tools/progress.py`, measured in bytes.
 
@@ -10,7 +10,9 @@ see `funcs_all.txt`). Official progress is `tools/progress.py`, measured in byte
 |---|---|
 | Main `.text` | `0x08804040`–`0x08B34E1C`, 3.35 MB |
 | Functions (refined map, `funcs_all.txt`) | 12,192, of which 171 are GCC libraries (class L) |
-| Matched (100%) | 1,936 (47,524 bytes, 1.48% of the target; `tools/progress.py`) |
+| Matched (100%) | 5,093 of 12,021 game functions (235,416 bytes, 7.31% of the target; `tools/progress.py`) |
+| By class | A 79.0%, B 25.7%, C 62.3%, D 7.0%, E 0% of functions (live table in the README) |
+| Sources | 4,306 `.c` + 803 `.cpp` in `src/`; 705 globals in `include/globals.h` |
 | Local compiler | `pspsnc` 1.2.7503.0 working through WSL (`check.py`) |
 | Overlays | 166, not mapped yet |
 
@@ -51,7 +53,7 @@ Counting matched functions is misleading; progress should be measured in bytes.
 5. ~~C++ with `pspsnc`~~: `.cpp` files work; a constructor and virtual-call methods match. ABI
    notes are in the README.
 6. ~~Shared `include/`~~: every global is declared once, in `include/globals.h` (333
-   addresses; 479 local declarations removed, 58 type conflicts merged: struct fields from all
+   addresses at the time, 705 now; 479 local declarations removed, 58 type conflicts merged: struct fields from all
    files, `&D_X` where only the address was used). `tools/globals.py` keeps it that way
    (`--check` reports any local declaration; `genfamilies.py` runs it automatically). Class
    structs live in their own headers once the class is known (`include/stats.h`).
@@ -72,7 +74,12 @@ When a class is identified (shared vtable, constructor, neighboring methods), mo
 
 Exit criterion: ≥ 90% of class A matched; main structs in `include/`.
 
+Status (2026-12-13): class A at 79.0% (2,203/2,789). The rest are mostly stuck shapes
+(see log item 18) and jump-table cases that are not real functions.
+
 ### Phase 2: small functions with calls (classes B and C), 4,288 functions, 9.2%
+
+Status (2026-12-13): class C at 62.3% (2,627/4,218), class B at 25.7% (18/70).
 
 - Needs prototypes for the called functions: keep an `include/funcs.h` with inferred signatures
   (`jal` relocations are already ignored by `check.py`, so the target's name doesn't need to exist).
@@ -201,12 +208,34 @@ Exit criterion: ≥ 90% of class A matched; main structs in `include/`.
     or in C, fills the delay slots and does not match. `((u8*)p)[i]` vs `p[i]` decides the
     operand order of the index `addu`.
 
+18. Phase 1 by hand, classes A–D (2026-12-12/13, ~50 commits): ~1,980 functions, from 3,164
+    to 5,093. Class A from 60% to 79%, class C from ~40% to 62%, first 245 class D functions.
+    Solved: the `offsetof` subtraction (`addiu 8; subu`, `func_08A35D58`), `sqrt.s` through
+    `__builtin_allegrex_sqrt_s` (class B), and the **C++ codegen signature**: a prologue that does
+    `move sN, aN` before `sw ra` plus `nop` in branch delay slots means the function comes from a
+    C++ translation unit; compiled as `.cpp` it matches (803 `.cpp` sources now). Destructor
+    recipes that matched 60+ functions: refcounted handles as inline base chains, intrusive-list
+    unlink, id handles, member arrays through `func_08B15514`, free-list and pool `delete`s,
+    compiler-generated deleting destructors with a class `operator delete`.
+    Still open: intrusive-list `Clear` (13 clones at 83%, sentinel computed before `lw next`);
+    deleting destructors with nested inline null checks (77–91%, delay slots not filled);
+    `new (pool) T(...)` factories that spill arguments to the stack; mission-script calls that
+    keep `D_08BC80B3` in an s-register; `delete p` null-check branch target (94%,
+    `func_08B219B0` family); `sltu + andi 0xff` bools in destructors.
+
 ## Next steps
+
+- Scan the unmatched B/C/D functions for the C++ signature (unscheduled prologue + `nop` delay
+  slots, ~1,900 candidates) and write them as `.cpp`.
+- Try structurally new shapes (iterator class, template, different node layout) on the stuck
+  families of log item 18 instead of reordering statements: each one unlocks 3–13 functions.
 
 - Keep going by class: the vtables give each class's methods (slot 0 = destructor), so work one
   family at a time and move its classes to `include/<class>.h`. Next: the ~70 `Task`
   subclasses' own virtual methods (their vtables are listed by the script in batch 5).
 - Solve the `new Slot(this)` problem (README, open problem): it unblocks every `Owned` class.
+- Class E (1,465 functions, 57% of the code) has not been started: needs jump tables in
+  `check.py`/`addfunc.py` first (Phase 4).
 - `gendtor.py` skips ~250 destructors: mostly bodies with real logic (calls other than member
   and base destructors).
 - The only libc is `0x08B10000`–`0x08B14CE4` (SN: `abs`, `rand`, `memset`, `memcpy`…), followed
