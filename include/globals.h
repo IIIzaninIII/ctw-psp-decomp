@@ -331,6 +331,21 @@ extern u8 D_08BC82A3[];
 extern u8 D_08BC82AA[];
 extern u8 D_08BDB754[];
 extern u8 D_08BDB86C[];
+// 0x08BEE290
+typedef struct {
+    u32 f_0;                // 0x0
+    u32 f_4;                // 0x4
+    u32 f_8;                // 0x8
+} G_08BEE290;
+extern G_08BEE290 D_08BEE290;
+// 0x08BEE29C
+typedef struct {
+    u32 f_0;                // 0x0
+    u32 f_4;                // 0x4
+    u32 f_8;                // 0x8
+} G_08BEE29C;
+extern G_08BEE29C D_08BEE29C;
+
 extern s32 D_08BEE2E0;
 extern s32 D_08BEE2E4;
 extern u8 D_08BF4840[];
