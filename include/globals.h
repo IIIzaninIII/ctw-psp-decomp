@@ -755,6 +755,7 @@ typedef struct {
 extern G_08C16E58 D_08C16E58;
 
 extern u8 D_08C16E88[];
+extern u8 D_08C16EA8[];
 extern u8 D_08C17298[];
 extern u8 D_08C172C8[];
 // 0x08C18008
