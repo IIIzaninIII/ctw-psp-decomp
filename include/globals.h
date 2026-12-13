@@ -487,12 +487,26 @@ extern Pair D_08D575F8;
 extern Pair D_08D57600;
 extern u8 D_08D57E58[];
 extern Pair D_08D57E60;
+// 0x08D57E80
+typedef struct {
+    void* head;             // 0x0
+    u16 count;              // 0x4
+} G_08D57E80;
+extern G_08D57E80 D_08D57E80;
+
 // 0x08D57E98
 typedef struct {
     void* head;             // 0x0
     u16 count;              // 0x4
 } G_08D57E98;
 extern G_08D57E98 D_08D57E98;
+
+// 0x08D58EE8
+typedef struct {
+    void* head;             // 0x0
+    u16 count;              // 0x4
+} G_08D58EE8;
+extern G_08D58EE8 D_08D58EE8;
 
 extern Pair D_08D58F00;
 extern u8 D_08D58F08[];

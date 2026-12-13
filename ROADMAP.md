@@ -158,6 +158,9 @@ Exit criterion: ≥ 90% of class A matched; main structs in `include/`.
     destructor (`-g` line information changes the first delay slot). `gendtor.py` now handles
     free-list `operator delete`s (global or pool array), wrappers around members (checks on
     another address), `beql` checks and both implicit/declared forms: 177 functions (2,700).
+13. Batch 9: gendtor learns resource handles (`func_089F77F4`), dynamic arrays (`delete[]`),
+    root classes (the vptr goes after ALL of the introducing class's own data), inline roots
+    and `Owned` subclasses; `Owned::~Owned` from include/task.h matches the game. 29 functions (2,729).
 
 ## Next steps
 

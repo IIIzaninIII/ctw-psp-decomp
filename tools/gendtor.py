@@ -33,6 +33,9 @@ REF_RELEASE = 0x08AC6364
 OBJREF_DTOR = 0x08A101F4
 VEC_DTOR = 0x08B15514
 DELETE = 0x0893834C
+OWNED_VT = 0x08B360D8        # include/task.h Owned: inline destructor, vptr at 4
+HANDLE_RELEASE = 0x089F77F4
+DELETE_ARR = 0x08938370      # operator delete[]  # func_089F77F4(&mgr, id): a resource handle's destructor
 POOL_FREE = 0x08938830     # func_08938830(pool, p): a class-specific operator delete
 TAM_MEMBRO = 8  # every member type we declare is 8 bytes (pointer + vptr)
 
@@ -124,7 +127,7 @@ def analisar(addr):
                 k += 1
             alvo = int(ops[0].replace("func_", ""), 16)
             args = {r: regs.get(r) for r in ("$a0", "$a1", "$a2", "$a3")}
-            eventos.append((alvo, args, cheques, len(vstores)))
+            eventos.append((alvo, args, cheques, len(vstores), k))
             cheques = []
             for r in ("$a0", "$a1", "$a2", "$a3", "$v0", "$t0", "$t1"):
                 regs[r] = None
@@ -132,6 +135,10 @@ def analisar(addr):
             executar(op, ops)
         k += 1
     return eventos, vstores
+
+
+def niveis_store(vstores, voff):
+    return [vt for off, vt in vstores[1:] if off == voff]
 
 
 def lista_livre(ins):
@@ -240,11 +247,18 @@ def montar(addr):
     base = None
     pool = None
     corpo_chamadas = []
-    for alvo, args, lista, nvs in eventos:
+    corpo_extra = []
+    owned = polimorfica and voff == 4 and OWNED_VT in [vt for o, vt in vstores if o == 4] \
+        and vt_proprio != OWNED_VT
+    for alvo, args, lista, nvs, k_jal in eventos:
         a0, a1 = args.get("$a0"), args.get("$a1")
+        if owned and alvo == REF_RELEASE and a0 == ("lw", 0):
+            continue                    # Owned's own Ref
         alvo_off = None
         if isinstance(a0, tuple) and a0[0] in ("s1", "lw"):
             alvo_off = a0[1]
+        if alvo == HANDLE_RELEASE and isinstance(a1, tuple) and a1[0] == "lw":
+            alvo_off = a1[1]
         cheques = sum(1 for v in lista if not (isinstance(v, tuple) and v[0] == "s1") or v[1] == alvo_off)
         envoltorios = {}
         for v in lista:
@@ -265,6 +279,49 @@ def montar(addr):
             membros.append((a0[1], f"Ref{n if n else ''}" if n else "Ref"))
         elif alvo == OBJREF_DTOR and a1 == 0 and isinstance(a0, tuple) and a0[1] != 0:
             membros.append((a0[1], f"ObjRef{cheques}" if cheques else "ObjRef"))
+        elif alvo == HANDLE_RELEASE and isinstance(a0, int) and isinstance(a1, tuple) and a1[0] == "lw":
+            H = f"Handle_{a0:08X}"
+            tipos[H] = (f"extern u8 D_{a0:08X}[];\nvoid func_089F77F4(void* mgr, u32 id);\n\n"
+                        f"class {H} {{\npublic:\n    u32 id;\n"
+                        f"    bool Valid() const {{ return id != 0xFFFF && id != (u32)-1; }}\n"
+                        f"    ~{H}() {{\n        if (Valid()) {{\n"
+                        f"            func_089F77F4(D_{a0:08X}, id);\n        }}\n    }}\n}};\n")
+            membros.append((a1[1], H, 4))
+        elif alvo == DELETE_ARR and isinstance(a0, tuple) and a0[0] == "lw":
+            off = a0[1]
+            zerados = []
+            for op, ops in ins[k_jal + 1:]:
+                if op == "sw" and ops[0] == "$zero" and ops[1].endswith("($s1)"):
+                    zerados.append(num(ops[1]) or 0)
+                elif op != "nop":
+                    break
+            n = 0
+            while off + 4 * n in zerados:
+                n += 1
+            if len(zerados) != n:
+                raise NaoSuportado("array zeroing")
+            if not cheques and not envoltorios:
+                # no null check: the delete[] is in the destructor's own body
+                nomes = [f"f_{off + 4 * i:X}" for i in range(max(n, 1))]
+                for i, nm in enumerate(nomes):
+                    membros.append((off + 4 * i, ("u8*" if i == 0 else "u32") + " @", 4))
+                if n:
+                    corpo_extra.append(f"    if ({nomes[0]}) {{\n        delete[] {nomes[0]};\n    }}\n")
+                    corpo_extra += [f"    {nm} = 0;\n" for nm in nomes]
+                else:
+                    corpo_extra.append(f"    delete[] {nomes[0]};\n")
+                continue
+            A = f"Array{n}"
+            campos = ["    u8* data;"] + [f"    u32 f_{4 * i:X};" for i in range(1, n)]
+            if n:
+                corpo_d = ["        if (data) {", "            delete[] data;", "        }"]
+            else:
+                corpo_d = ["        delete[] data;"]
+            corpo_d += ["        data = 0;"] if n else []
+            corpo_d += [f"        f_{4 * i:X} = 0;" for i in range(1, n)]
+            tipos[A] = (f"class {A} {{\npublic:\n" + "\n".join(campos) + f"\n    ~{A}() {{\n" +
+                        "\n".join(corpo_d) + "\n    }\n};\n")
+            membros.append((off, A, 4 * max(n, 1)))
         elif alvo == VEC_DTOR:
             off, cnt, tam, f = a0, args.get("$a1"), args.get("$a2"), args.get("$a3")
             if not (isinstance(off, tuple) and isinstance(cnt, int) and isinstance(tam, int) and isinstance(f, int)):
@@ -311,11 +368,29 @@ def montar(addr):
                     decl, pad = f"{W} m;", ""
                 tipo, tam, off = W, tam + (off - x), x
             membros.append((off, tipo, tam))
-    if base is None and polimorfica:
-        raise NaoSuportado("no base")
+    raiz = base is None and polimorfica
+    raiz_inline = None
+    if owned:
+        raiz = False
+    elif raiz and niveis_store(vstores, voff):
+        # the outermost level is an inline root that introduces the vptr after its own data
+        raiz_inline = niveis_store(vstores, voff)[-1]
+        raiz = False
     # intermediate levels: own-offset vptr stores after the first one
     niveis = [vt for off, vt in vstores[1:] if off == voff]
-    if base is None:
+    if owned:
+        niveis = niveis[:niveis.index(OWNED_VT)]
+        B, fim_b, decl_b = "Owned", 8, ""
+    elif raiz_inline is not None:
+        niveis = niveis[:-1]
+        B, fim_b = f"C_{raiz_inline:08X}", voff + 4
+        pad = f"    u8 pad[0x{voff:X}];\n" if voff else ""
+        decl_b = f"class {B} {{\npublic:\n{pad}    virtual ~{B}() {{}}\n}};\n\n"
+    elif raiz:
+        # the class introduces the vptr after the data of a base without virtuals
+        # the class introduces the vptr, which EDG puts after all of the class's own data
+        B, fim_b, decl_b = None, 0, ""
+    elif base is None:
         B, fim_b, decl_b = None, 0, ""
     elif base == TASK_DTOR:
         B, fim_b, decl_b = "Task", 0x24, ""
@@ -341,6 +416,36 @@ def montar(addr):
     corpo, cur = [], fim_b
     if not polimorfica and membros and min(m[0] for m in membros) > 0:
         pass
+    def layout(lista, cur, fim=None):
+        linhas = []
+        for m in sorted(lista):
+            off, tipo = m[0], m[1]
+            tam = m[2] if len(m) > 2 else TAM_MEMBRO
+            if off < cur:
+                raise NaoSuportado(f"member overlap at 0x{off:X}")
+            if off > cur:
+                linhas.append(f"    u8 pad{cur:X}[0x{off - cur:X}];")
+            if "@" in tipo:
+                t, arr = tipo.split(" @")
+                linhas.append(f"    {t} f_{off:X}{arr};")
+            else:
+                linhas.append(f"    {tipo} f_{off:X};")
+            cur = off + tam
+        if fim is not None:
+            if cur > fim:
+                raise NaoSuportado("member crosses the vptr")
+            if fim > cur:
+                linhas.append(f"    u8 pad{cur:X}[0x{fim - cur:X}];")
+        return linhas
+    if raiz:
+        corpo = layout(membros, 0, voff)
+        membros = []
+    elif raiz_inline is not None and any(m[0] < voff for m in membros):
+        dados = [m for m in membros if m[0] < voff]
+        membros = [m for m in membros if m[0] >= voff]
+        i = next(j for j, t in enumerate(out) if t.startswith(f"class {B} "))
+        out[i] = (f"class {B} {{\npublic:\n" + "\n".join(layout(dados, 0, voff)) +
+                  f"\n    virtual ~{B}() {{}}\n}};\n")
     for m in sorted(membros):
         off, tipo = m[0], m[1]
         tam = m[2] if len(m) > 2 else TAM_MEMBRO
@@ -370,7 +475,7 @@ def montar(addr):
     metodos = "".join(f"\n    void {fn_nome(a)}();" for a in corpo_chamadas)
     out.append(f"class {C}{heranca} {{\npublic:\n" + "\n".join(corpo) +
                f"\n    {virt}~{C}();{metodos}{extra}\n}};\n")
-    chamadas = "".join(f"    {fn_nome(a)}();\n" for a in corpo_chamadas)
+    chamadas = "".join(f"    {fn_nome(a)}();\n" for a in corpo_chamadas) + "".join(corpo_extra)
     out.append(f"{C}::~{C}() {{\n{chamadas}}}\n")
     return "\n".join(out)
 
