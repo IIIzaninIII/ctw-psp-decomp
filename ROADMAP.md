@@ -167,6 +167,12 @@ Exit criterion: ≥ 90% of class A matched; main structs in `include/`.
     comes from an inlined `u8` setter; `u8 < 1` promotes to a signed compare, the game's `sltiu`
     is `== 0`. The 27 8-byte `b` leftovers in class A are jump-table cases, not functions.
     `func_0883F7A8` (reads the same field twice around a store) is still open.
+15. Batch 11, class C: 41 shapes of small functions with calls (wrappers that add constant or
+    `u8` arguments, call chains, getters/setters on a returned pointer, EDG virtual calls through
+    `vclasse()`, refcounted handle constructors…). 240 functions (3,164). Notes: an `s32` argument
+    stored to a `u16` field has no `andi`; when two calls share `a` and `b`, the first one also
+    takes `b`, or the registers come out swapped. `globals.py` turns `extern void* X[]` into
+    `u8 X[]`: declare such tables as `s32[]`.
 
 ## Next steps
 

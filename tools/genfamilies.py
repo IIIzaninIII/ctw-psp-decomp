@@ -850,6 +850,317 @@ NOVAS = {
 }
 
 
+# ---------------------------------------------------------------- classe C (lote 11)
+
+def vclasse(C, vptr, slot, proto="void", args=""):
+    """Classe com vptr no offset `vptr` e o virtual pedido na entrada da vtable (+8+8*i)."""
+    i = (slot - 8) // 8
+    corpo = f"class {C} {{\npublic:\n"
+    if vptr:
+        corpo += f"    u8 pad[0x{vptr:X}];\n"
+    corpo += "".join(f"    virtual void v{k:02}();\n" for k in range(i))
+    corpo += f"    virtual {proto} Virt({args});\n}};\n\n"
+    return corpo
+
+
+def f_call_a2_const(o, nome):
+    t = o.n(2)
+    return f"s32 {fn(t)}();\n\ns32 {nome}(s32 a, s32 b) {{\n    return {fn(t)}(a, b, {o.n(3, -1)});\n}}\n"
+
+
+def f_call_a3_t0(o, nome):
+    t = o.n(3)
+    return (f"s32 {fn(t)}();\n\ns32 {nome}(s32 a, s32 b, s32 c) {{\n"
+            f"    return {fn(t)}(a, b, c, {o.n(1, -1)}, 0);\n}}\n")
+
+
+def f_call_skip_a0(o, nome):
+    t = o.n(2)
+    return f"s32 {fn(t)}();\n\n// $a0 (this) é ignorado.\ns32 {nome}(void* self, s32 b) {{\n    return {fn(t)}(b);\n}}\n"
+
+
+def f_call_zero_n_self(o, nome):
+    t = o.n(5)
+    return (f"void {fn(t)}();\n\nvoid* {nome}(void* p) {{\n    {fn(t)}(p, 0, {o.n(6, -1)});\n    return p;\n}}\n")
+
+
+def f_call_idx16_get(o, nome):
+    t, off = o.n(3), o.n(7, 0)
+    S = S_(o)
+    return st(S, [(off, "u16", "f[1]")]) + (
+        f"{S}* {fn(t)}();\n\nu16 {nome}(void* a, s32 i) {{\n    return {fn(t)}(a)->f[i];\n}}\n")
+
+
+def f_call_idx16_set(o, nome):
+    t, off = o.n(5), o.n(9, 0)
+    S = S_(o)
+    return st(S, [(off, "u16", "f[1]")]) + (
+        f"{S}* {fn(t)}();\n\nvoid {nome}(void* a, s32 i, s32 v) {{\n    {fn(t)}(a)->f[i] = v;\n}}\n")
+
+
+def f_call_nz_u8(o, nome):
+    t, off = o.n(2), o.n(4, 0)
+    S = S_(o)
+    return st(S, [(off, "u8", "f")]) + (
+        f"{S}* {fn(t)}();\n\ns32 {nome}(void* a) {{\n    return {fn(t)}(a)->f != 0;\n}}\n")
+
+
+def f_call_then_virt(o, nome):
+    t, vp, slot = o.n(3), mo(o, 5), o.n(6, -1)
+    C = f"C_{o.f.addr:08X}"
+    return ("//cpp\n" + f'extern "C" void {fn(t)}(void*);\n\n' + vclasse(C, vp, slot) +
+            f'extern "C" void {nome}({C}* p) {{\n    {fn(t)}(p);\n    p->Virt();\n}}\n')
+
+
+def f_virt_eq_call(o, nome):
+    vp, slot, t = mo(o, 1), o.n(2, -1), o.n(9)
+    C = f"C_{o.f.addr:08X}"
+    return ("//cpp\n" + f'extern "C" s32 {fn(t)}();\n\n' + vclasse(C, vp, slot, "s32") +
+            f'extern "C" s32 {nome}({C}* p) {{\n    return p->Virt() == {fn(t)}();\n}}\n')
+
+
+def f_call_virt_u8(o, nome):
+    t, vp, slot = o.n(3), mo(o, 5), o.n(6, -1)
+    C = f"C_{o.f.addr:08X}"
+    return ("//cpp\n" + vclasse(C, vp, slot, "void", "u8") + f'extern "C" {C}* {fn(t)}(void*);\n\n' +
+            f'extern "C" void {nome}(void* a, u8 v) {{\n    {fn(t)}(a)->Virt(v);\n}}\n')
+
+
+def f_call_of_table(o, nome):
+    d, t1, t2 = o.hi_lo(2, 4), o.n(7), o.n(10)
+    return (f"extern s32 {g(d)}[];\nvoid* {fn(t1)}();\nvoid {fn(t2)}();\n\n"
+            f"void {nome}(s32* p) {{\n    {fn(t2)}({fn(t1)}({g(d)}[*p]), {o.n(11, -1)});\n}}\n")
+
+
+def f_call_global_member_then_self(o, nome):
+    d, off, t1, t2 = o.hi_lo(3, 7), o.n(4, -1), o.n(6), o.n(8)
+    S = S_(o)
+    return st(S, [(off, "u8", "f")]) + (
+        f"extern u8 {g(d)}[];\nvoid {fn(t1)}();\nvoid {fn(t2)}();\n\n"
+        f"void {nome}({S}* p) {{\n    {fn(t1)}({g(d)}, &p->f);\n    {fn(t2)}(p);\n}}\n")
+
+
+def f_ctor_base_vtbl_init(o, nome):
+    t1, d, off, t2 = o.n(3), o.hi_lo(5, 6), mo(o, 7), o.n(8)
+    S = S_(o)
+    return st(S, [(off, "void*", "vtbl")]) + (
+        f"extern u8 {g(d)}[];\nvoid {fn(t1)}();\nvoid {fn(t2)}();\n\n"
+        f"{S}* {nome}({S}* p) {{\n    {fn(t1)}(p);\n    p->vtbl = {g(d)};\n    {fn(t2)}(p);\n    return p;\n}}\n")
+
+
+def f_call6_global_field(o, nome):
+    off, d, n, t = mo(o, 1), o.hi_lo(2, 3), o.n(4, -1), o.n(8)
+    S = S_(o)
+    return st(S, [(off, "u32", "f")]) + (
+        f"extern u8 {g(d)}[];\nvoid {fn(t)}();\n\n"
+        f"void {nome}({S}* p) {{\n    {fn(t)}({g(d)}, {n}, p->f, 0, 0, 0);\n}}\n")
+
+
+def f_ref_ctor(o, nome):
+    t, off = o.n(3), mo(o, 6)
+    S, T = S_(o), f"T_{o.f.addr:08X}"
+    return (st(T, [(off, "s32", "refs")]) + f"typedef struct {{ {T}* p; }} {S};\n\n{T}* {fn(t)}();\n\n"
+            f"{S}* {nome}({S}* r) {{\n    {T}* t = {fn(t)}();\n\n    r->p = t;\n    t->refs++;\n    return r;\n}}\n")
+
+
+def f_call3_chain(o, nome):
+    t1, t2, t3 = o.n(5), o.n(8), o.n(12)
+    return (f"s32 {fn(t1)}();\ns32 {fn(t2)}();\nvoid {fn(t3)}();\n\n"
+            f"void {nome}(s32 a, s32 b, s32 c) {{\n    s32 x = {fn(t1)}(a);\n\n"
+            f"    {fn(t3)}(x, {fn(t2)}(b), c);\n}}\n")
+
+
+NOVAS.update({
+    "call_a2_const": ["@08894394"],
+    "call_a3_t0": ["@08B1BBF0"],
+    "call_skip_a0": ["@0884BF90"],
+    "call_zero_n_self": ["@088A1F54"],
+    "call_idx16_get": ["@08A38604"],
+    "call_idx16_set": ["@08A385C8"],
+    "call_nz_u8": ["@088A0E44"],
+    "call_then_virt": ["@0885A2CC"],
+    "virt_eq_call": ["@08B1A3C0"],
+    "call_virt_u8": ["@08A10D68"],
+    "call_of_table": ["@08A2ACAC"],
+    "call_global_member_then_self": ["@0880B9EC"],
+    "ctor_base_vtbl_init": ["@088D5838"],
+    "call6_global_field": ["@08996DE0"],
+    "ref_ctor": ["@08AC368C"],
+    "call3_chain": ["@08A0D378"],
+})
+
+
+def _decl(*ts, ret="s32"):
+    vistos, out = set(), ""
+    for t in ts:
+        if t not in vistos:
+            vistos.add(t)
+            out += f"{ret} {fn(t)}();\n"
+    return out + "\n"
+
+
+def f_call_field(o, nome):
+    S = S_(o)
+    return st(S, [(mo(o, 3), "u32", "f")]) + _decl(o.n(2)) + f"void {nome}({S}* p) {{\n    {fn(o.n(2))}(p->f);\n}}\n"
+
+
+def f_call_field_field(o, nome):
+    S, T = S_(o), f"T_{o.f.addr:08X}"
+    return (st(T, [(mo(o, 4), "u32", "f")]) + st(S, [(mo(o, 1), f"{T}*", "q")]) + _decl(o.n(3)) +
+            f"void {nome}({S}* p) {{\n    {fn(o.n(3))}(p->q->f);\n}}\n")
+
+
+def f_call_test_bit(o, nome):
+    S = S_(o)
+    return st(S, [(mo(o, 4), "u32", "f")]) + f"{S}* {fn(o.n(2))}();\n\n" + (
+        f"s32 {nome}(void* a) {{\n    return ({fn(o.n(2))}(a)->f & 0x{o.n(5, -1):X}) != 0;\n}}\n")
+
+
+def f_call_global_field_addr(o, nome):
+    d = o.hi_lo(1, 2)
+    G = f"G_{d:08X}"
+    return st(G, [(o.n(5, -1), "u8", "f")]) + f"extern {G} {g(d)};\n" + _decl(o.n(4)) + (
+        f"void {nome}(void) {{\n    {fn(o.n(4))}(&{g(d)}.f);\n}}\n")
+
+
+def f_ret_call_u16(o, nome):
+    S = S_(o)
+    return st(S, [(mo(o, 4), "u16", "f")]) + f"{S}* {fn(o.n(2))}();\n\n" + (
+        f"u16 {nome}(void* a) {{\n    return {fn(o.n(2))}(a)->f;\n}}\n")
+
+
+def f_call_set_s16(o, nome):
+    S = S_(o)
+    return st(S, [(mo(o, 5), "u16", "f")]) + f"{S}* {fn(o.n(3))}();\n\n" + (
+        f"void {nome}(void* a, s32 v) {{\n    {fn(o.n(3))}(a)->f = v;\n}}\n")
+
+
+def f_call_deref_u8(o, nome):
+    return (f"void** {fn(o.n(3))}();\nvoid {fn(o.n(6))}();\n\n"
+            f"void {nome}(void* a, u8 v) {{\n    {fn(o.n(6))}(*{fn(o.n(3))}(a), v);\n}}\n")
+
+
+def f_member_call_u8(o, nome):
+    S = S_(o)
+    return st(S, [(o.n(4, -1), "u8", "f")]) + _decl(o.n(3), ret="void") + (
+        f"void {nome}({S}* p, u8 v) {{\n    {fn(o.n(3))}(&p->f, v);\n}}\n")
+
+
+def f_call_u8(o, nome):
+    return _decl(o.n(2)) + f"s32 {nome}(s32 a, u8 b) {{\n    return {fn(o.n(2))}(a, b);\n}}\n"
+
+
+def f_call_u8_u8(o, nome):
+    return _decl(o.n(3)) + f"s32 {nome}(s32 a, u8 b, u8 c) {{\n    return {fn(o.n(3))}(a, b, c);\n}}\n"
+
+
+def f_call_of_call_zero(o, nome):
+    return _decl(o.n(2), o.n(5)) + f"void {nome}(void) {{\n    {fn(o.n(5))}({fn(o.n(2))}(), 0);\n}}\n"
+
+
+def f_call_const_only(o, nome):
+    return _decl(o.n(2)) + f"s32 {nome}(void) {{\n    return {fn(o.n(2))}({o.n(3, -1)});\n}}\n"
+
+
+def f_call_global_n(o, nome):
+    d = o.hi_lo(1, 5)
+    return f"extern u8 {g(d)}[];\n" + _decl(o.n(4)) + (
+        f"s32 {nome}(void) {{\n    return {fn(o.n(4))}({g(d)}, {o.n(2, -1)});\n}}\n")
+
+
+def f_call_chain_a2(o, nome):
+    return _decl(o.n(3), o.n(6)) + (
+        f"void {nome}(s32 a, s32 b, s32 c) {{\n    {fn(o.n(6))}({fn(o.n(3))}(a, b), c);\n}}\n")
+
+
+def f_call_two(o, nome):
+    return _decl(o.n(2), o.n(4), ret="void") + f"void {nome}(void) {{\n    {fn(o.n(2))}();\n    {fn(o.n(4))}();\n}}\n"
+
+
+def f_call_a1_const(o, nome):
+    return _decl(o.n(2)) + f"s32 {nome}(s32 a) {{\n    return {fn(o.n(2))}(a, {o.n(3, -1)});\n}}\n"
+
+
+def f_call_self_twice_arg(o, nome):
+    return _decl(o.n(2)) + f"s32 {nome}(s32 a) {{\n    return {fn(o.n(2))}(a, a);\n}}\n"
+
+
+def f_call_member_zero(o, nome):
+    S = S_(o)
+    return st(S, [(o.n(1, -1), "u8", "f")]) + _decl(o.n(3)) + (
+        f"s32 {nome}({S}* p) {{\n    return {fn(o.n(3))}(&p->f, 0);\n}}\n")
+
+
+def f_call_then_call_a1(o, nome):
+    return _decl(o.n(5), o.n(8), ret="void") + (
+        f"void {nome}(s32 a, s32 b) {{\n    {fn(o.n(5))}(a, b);\n    {fn(o.n(8))}(a, b);\n}}\n")
+
+
+def f_call_virt(o, nome):
+    C = f"C_{o.f.addr:08X}"
+    return ("//cpp\n" + vclasse(C, mo(o, 4), o.n(5, -1)) + f'extern "C" {C}* {fn(o.n(2))}(void*);\n\n' +
+            f'extern "C" void {nome}(void* a) {{\n    {fn(o.n(2))}(a)->Virt();\n}}\n')
+
+
+def f_zero_u8_call(o, nome):
+    S = S_(o)
+    return st(S, [(mo(o, 3), "u8", "f")]) + _decl(o.n(2), ret="void") + (
+        f"void {nome}({S}* p) {{\n    p->f = 0;\n    {fn(o.n(2))}(p);\n}}\n")
+
+
+def f_call_idx8_set(o, nome):
+    S = S_(o)
+    return st(S, [(mo(o, 8), "u8", "f[1]")]) + f"{S}* {fn(o.n(5))}();\n\n" + (
+        f"void {nome}(void* a, s32 i, u8 v) {{\n    {fn(o.n(5))}(a)->f[i] = v;\n}}\n")
+
+
+def f_call_field_if(o, nome):
+    S = S_(o)
+    return st(S, [(mo(o, 1), "void*", "f")]) + _decl(o.n(5), ret="void") + (
+        f"void {nome}({S}* p, u8 v) {{\n    if (p->f) {{\n        {fn(o.n(5))}(p->f, v);\n    }}\n}}\n")
+
+
+def f_call6_global(o, nome):
+    d = o.hi_lo(1, 9)
+    return f"extern u8 {g(d)}[];\n" + _decl(o.n(8), ret="void") + (
+        f"void {nome}(void) {{\n    {fn(o.n(8))}({g(d)}, {o.n(2, -1)}, 0, 0, 0, 0);\n}}\n")
+
+
+def f_call2_chain(o, nome):
+    t1, t2, t3 = o.n(3), o.n(6), o.n(9)
+    return _decl(t1, t2) + f"void {fn(t3)}();\n\n" + (
+        f"void {nome}(s32 a, s32 b) {{\n    s32 x = {fn(t1)}(a);\n\n    {fn(t3)}(x, {fn(t2)}(b));\n}}\n")
+
+
+NOVAS.update({
+    "call_field": ["@089040A8"],
+    "call_field_field": ["@08A98504"],
+    "call_test_bit": ["@08A10DD0"],
+    "call_global_field_addr": ["@08A13354"],
+    "ret_call_u16": ["@08A37F3C"],
+    "call_set_s16": ["@08A38A70"],
+    "call_deref_u8": ["@08A46160"],
+    "member_call_u8": ["@088248E4"],
+    "call_u8": ["@0888B998"],
+    "call_u8_u8": ["@088A02BC"],
+    "call_of_call_zero": ["@088CF698"],
+    "call_const_only": ["@0890C3C4"],
+    "call_global_n": ["@0899785C"],
+    "call_chain_a2": ["@08A36A90"],
+    "call_two": ["@08A7648C"],
+    "call_a1_const": ["@08807620"],
+    "call_self_twice_arg": ["@08820880"],
+    "call_member_zero": ["@0883F7BC"],
+    "call_then_call_a1": ["@088728DC"],
+    "call_virt": ["@08A29EDC"],
+    "zero_u8_call": ["@088D8B88"],
+    "call_idx8_set": ["@08A382F8"],
+    "call_field_if": ["@08A70DD8"],
+    "call6_global": ["@088D3E04"],
+    "call2_chain": ["@08A0D17C"],
+})
+
+
 FORMAS = {
     "call0": ("addiu $sp, $sp, N ; sw $ra, ($sp) ; jal ADDR ; nop ; lw $ra, ($sp) ; jr $ra ; addiu $sp, $sp, N", f_call0),
     "call_global": ("addiu $sp, $sp, N ; lui $a0, N ; sw $ra, ($sp) ; jal ADDR ; addiu $a0, $a0, N ; lw $ra, ($sp) ; jr $ra ; addiu $sp, $sp, N", f_call_global),

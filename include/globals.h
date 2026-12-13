@@ -155,6 +155,7 @@ extern u8 D_08B6722C[];
 extern void* D_08B6B1E4;
 extern u8 D_08B714D8[];
 extern u8 D_08B747E0[];
+extern u8 D_08B74B40[];
 extern u8 D_08B75240[];
 extern u8 D_08B76A04[];
 extern u8 D_08B77164[];
@@ -164,12 +165,18 @@ extern u8 D_08B777BC[];
 extern u8 D_08B77AAC[];
 extern u8 D_08B77C2C[];
 extern u8 D_08B780E4[];
+extern u8 D_08B7E084[];
+extern u8 D_08B80ACC[];
+extern u8 D_08B81394[];
 extern u8 D_08B82564[];
 extern u8 D_08B826B4[];
 extern u8 D_08B82734[];
 extern u8 D_08B864FC[];
+extern u8 D_08B865AC[];
 extern u8 D_08B87314[];
 extern u8 D_08B8733C[];
+extern u8 D_08B8738C[];
+extern u8 D_08BC80B1[];
 extern u8 D_08BC80B4[];
 extern void* D_08BC80C4;
 extern void* D_08BC80D8;
@@ -269,6 +276,7 @@ typedef struct {
 } G_08C0C060;
 extern G_08C0C060 D_08C0C060;
 
+extern s32 D_08C0D160[];
 extern u8 D_08C0D168[];
 // 0x08C0D938
 typedef struct {
@@ -342,33 +350,35 @@ extern u8 D_08C11248[];
 extern u8 D_08C11250[];
 // 0x08C11258
 typedef struct {
-    u8 pad0[0xA5E];
+    u8 pad0[0x8];
+    u8 f_8;                 // 0x8
+    u8 pad1[0xA55];
     u8 f_A5E;               // 0xA5E
-    u8 pad1[0x9];
+    u8 pad2[0x9];
     u32 f_A68;              // 0xA68
-    u8 pad2[0x3C];
+    u8 pad3[0x3C];
     s32 f_AA8;              // 0xAA8
     u32 f_AAC;              // 0xAAC
     u8 f_AB0;               // 0xAB0
-    u8 pad3[0x1];
+    u8 pad4[0x1];
     u16 f_AB2;              // 0xAB2
-    u8 pad4[0x8];
+    u8 pad5[0x8];
     s32 f_ABC;              // 0xABC
     s32 f_AC0;              // 0xAC0
-    u8 pad5[0x40];
+    u8 pad6[0x40];
     u8 f_B04;               // 0xB04
     u8 f_B05;               // 0xB05
     u8 f_B06;               // 0xB06
     u8 f_B07;               // 0xB07
     u8 f_B08;               // 0xB08
-    u8 pad6[0xB7];
+    u8 pad7[0xB7];
     u32 f_BC0;              // 0xBC0
-    u8 pad7[0x7];
+    u8 pad8[0x7];
     u8 f_BCB;               // 0xBCB
     u8 f_BCC;               // 0xBCC
-    u8 pad8[0x9];
+    u8 pad9[0x9];
     u8 f_BD6;               // 0xBD6
-    u8 pad9[0x2];
+    u8 pad10[0x2];
     u8 f_BD9;               // 0xBD9
 } G_08C11258;
 extern G_08C11258 D_08C11258;
@@ -386,9 +396,11 @@ extern u8 D_08C11EE0[];
 typedef struct {
     u8 pad0[0x8E];
     u8 f_8E;                // 0x8E
-    u8 pad1[0x7B9];
+    u8 pad1[0x1];
+    u8 f_90;                // 0x90
+    u8 pad2[0x7B7];
     u8 f_848;               // 0x848
-    u8 pad2[0x3];
+    u8 pad3[0x3];
     u32 f_84C;              // 0x84C
 } G_08C16478;
 extern G_08C16478 D_08C16478;
