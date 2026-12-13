@@ -101,6 +101,9 @@ for nome, us in sorted(usos.items()):
         tipos = {i for _, k, i in us if k == "scalar"}
         if len(tipos) > 1:
             problemas.append((nome, f"escalares {tipos}", us))
+        if "array" in kinds:
+            # someone uses the address as an array: making it a scalar changes their code
+            problemas.append((nome, "escalar + array (use *(T*)D_X no lugar do escalar)", us))
         final[nome] = ("scalar", sorted(tipos)[0])
     else:
         # u8[] is the default for "only the address is used"; a typed array (e.g. a table of
