@@ -93,6 +93,9 @@ def main():
         sys.exit("assembling target.s failed:\n" + r.stderr)
 
     cc = cfg["PSPSNC"]
+    # pycparser drops directives, so a `#pragma control X=N` in the source becomes -XX=N here
+    for m in re.finditer(r'^\s*#\s*pragma\s+control\s+(\w+)\s*=\s*(\w+)', open(src, encoding="utf-8").read(), re.M):
+        cfg["CFLAGS"] += f" -X{m.group(1)}={m.group(2)}"
     sh = os.path.join(d, "compile.sh")
     open(sh, "w", encoding="utf-8").write(f"""#!/bin/bash
 # invoked as: compile.sh input.c -o output.o
