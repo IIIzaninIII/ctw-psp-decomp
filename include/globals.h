@@ -179,6 +179,7 @@ extern u8 D_08B527B0[];
 extern u8 D_08B52810;
 extern u8 D_08B52818[];
 extern u8 D_08B53758[];
+extern u8 * D_08B53768;
 extern u8 D_08B542C8[];
 extern u8 D_08B542D8;
 extern u8 D_08B542F0[];
