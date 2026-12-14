@@ -4,5 +4,5 @@
 void func_0891009C();
 
 void func_0891007C(void) {
-    func_0891009C(D_08C11EC0);
+    func_0891009C((void*)&D_08C11EC0);
 }

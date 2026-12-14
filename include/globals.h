@@ -803,7 +803,12 @@ typedef struct {
 } G_08C11EA8;
 extern G_08C11EA8 D_08C11EA8;
 
-extern u8 D_08C11EC0[];
+// 0x08C11EC0
+typedef struct {
+    u32* p;                 // 0x0
+} G_08C11EC0;
+extern G_08C11EC0 D_08C11EC0;
+
 extern u8 D_08C11EE0[];
 extern u8 D_08C12000[];
 // 0x08C16478
