@@ -350,7 +350,10 @@ extern u8 D_08B5BAB8[];
 extern u8 D_08B5BAD8[];
 extern void* D_08B5BAE8;
 extern s32 D_08B5BAF8;
-extern u8 D_08B5BB00[];
+// 0x08B5BB00
+typedef struct { u16 id; u8 p[10]; } G_08B5BB00;
+extern G_08B5BB00 D_08B5BB00[];
+
 extern u8 D_08B5BBF8[];
 extern u8 D_08B5BC18[];
 extern u8 D_08B5BC28[];
@@ -646,6 +649,7 @@ typedef struct {
 extern G_08BF0AD0 D_08BF0AD0;
 
 extern Pair D_08BF18E0;
+extern s8 D_08BF1DF8[];
 extern s32 D_08BF26CC;
 extern s32 D_08BF26D0;
 extern u8 D_08BF4840[];

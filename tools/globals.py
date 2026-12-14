@@ -76,6 +76,13 @@ for p in arquivos + [f"{ROOT}/include/globals.h"]:
 
 # ---------------------------------------------------------------- decisão
 final = {}       # addr -> (kind, info)
+# record typedefs for arrays of structs (`typedef struct {...} G_X;` + `extern G_X D_X[];`),
+# kept verbatim from globals.h
+_hdr = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "include", "globals.h"), encoding="utf-8").read()
+TD_ARRAY = {}
+for _m in re.finditer(r"(typedef struct\s*\{[^{}]*\}\s*(G_[0-9A-F]{8})\s*;)\s*\nextern\s+\2\s+D_[0-9A-F]{8}\s*\[\]\s*;", _hdr):
+    TD_ARRAY[_m.group(2)] = _m.group(1)
+
 problemas = []
 for nome, us in sorted(usos.items()):
     kinds = {k for _, k, _ in us}
@@ -120,7 +127,9 @@ for nome, us in sorted(usos.items()):
         tipos = {i.strip() for _, k, i in us if k == "array"} - {"u8"}
         if len(tipos) > 1:
             problemas.append((nome, f"arrays {tipos}", us))
-        if tipos - set(TAM) - {"void*"}:
+        # an array of its own struct type G_<addr> is kept when globals.h defines that typedef
+        # (table of records indexed in C: &D_X[i] does not compile like a cast of u8[])
+        if tipos - set(TAM) - {"void*"} and not (tipos == {f"G_{nome[2:]}"} and f"G_{nome[2:]}" in TD_ARRAY):
             problemas.append((nome, f"array de tipo local {tipos} (use u8[] e um cast)", us))
         final[nome] = ("array", sorted(tipos)[0] if tipos else "u8")
 
@@ -176,6 +185,11 @@ for nome in sorted(final):
         linhas.append(f"extern Pair {nome};")
     elif kind == "scalar":
         linhas.append(f"extern {info} {nome};")
+    elif info in TD_ARRAY:
+        linhas.append(f"// 0x{addr:08X}")
+        linhas.append(TD_ARRAY[info])
+        linhas.append(f"extern {info} {nome}[];")
+        linhas.append("")
     else:
         linhas.append(f"extern {info} {nome}[];")
 linhas += ["", "#endif", ""]

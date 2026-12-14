@@ -6,5 +6,5 @@ typedef struct {
 } S_08A3DE0C_arg0;
 
 void *func_08A3DE0C(S_08A3DE0C_arg0 *arg0) {
-    return (arg0->f_8 * 0xC) + D_08B5BB00;
+    return &D_08B5BB00[arg0->f_8];
 }
