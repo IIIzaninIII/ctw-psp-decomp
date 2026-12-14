@@ -128,6 +128,7 @@ extern u8 D_08B43708[];
 extern u8 D_08B43738[];
 extern u8 D_08B43B9C[];
 extern u8 D_08B43E10[];
+extern s32 D_08B44918[];
 extern u8 D_08B44958[];
 extern u8 D_08B44988[];
 extern u8 D_08B449C0[];
@@ -179,6 +180,7 @@ extern u8 D_08B527A0[];
 extern u8 D_08B527B0[];
 extern u8 D_08B52810;
 extern u8 D_08B52818[];
+extern s32 D_08B52908;
 extern u8 D_08B53758[];
 extern u8 * D_08B53768;
 extern u8 D_08B542C8[];
@@ -664,8 +666,11 @@ extern G_08BF4888 D_08BF4888;
 extern u8 D_08BF48D8[];
 // 0x08BF4940
 typedef struct {
-    u8 pad0[0x6D];
+    u8 f_0;                 // 0x0
+    u8 pad0[0x6C];
     u8 f_6D;                // 0x6D
+    u8 pad1[0x87E];
+    u8 f_8EC;               // 0x8EC
 } G_08BF4940;
 extern G_08BF4940 D_08BF4940;
 
@@ -1143,12 +1148,27 @@ extern s32 D_08D5A4B0[];
 extern s32 D_08D5A8B0[];
 extern s32 D_08D5AAB0[];
 extern s32 D_08D5ACB0[];
-extern u8 D_08D5AEB0[];
+// 0x08D5AEB0
+typedef struct {
+    s32 f_0;                // 0x0
+    s32 f_4;                // 0x4
+    s32 f_8;                // 0x8
+    s32 f_C;                // 0xC
+    s32 f_10;               // 0x10
+    s32 f_14;               // 0x14
+    s32 f_18;               // 0x18
+} G_08D5AEB0;
+extern G_08D5AEB0 D_08D5AEB0;
+
 extern u8 D_08D5AF00[];
 extern Pair D_08DA35E8;
 extern Pair D_08DA35F0;
 extern Pair D_08DA35F8;
 extern Pair D_08DA3600;
+// 0x08DA3608
+typedef struct { s32 a; s32 b; u8 f; u8 p[3]; } G_08DA3608;
+extern G_08DA3608 D_08DA3608[];
+
 extern Pair D_08DA3678;
 extern Pair D_08DA3700;
 extern Pair D_08DA3708;
