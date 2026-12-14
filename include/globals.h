@@ -535,6 +535,7 @@ extern u8 D_08BC80B4[];
 extern void* D_08BC80C4;
 extern void* D_08BC80D8;
 extern s16 D_08BC8108;
+extern s32 D_08BC8128;
 extern s32 D_08BC812C;
 extern s32 D_08BC8130;
 extern void* D_08BC8138;
