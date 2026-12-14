@@ -10,21 +10,21 @@ The game was built with **SN Systems `pspsnc` 1.2.7503.0** using the flags **`-O
 <!-- progresso:inicio -->
 ## Progress
 
-_Updated 2026-12-13 with `tools/progress.py --readme`. Counts game code only (GCC libraries, class L, excluded)._
+_Updated 2026-12-14 with `tools/progress.py --readme`. Counts game code only (GCC libraries, class L, excluded)._
 
 | | Progress | |
 |---|---|---:|
-| **Code bytes** | `█▉░░░░░░░░░░░░░░░░░░░░░░░` **7.60%** | 244,720 of 3,222,044 |
-| **Functions** | `██████████▊░░░░░░░░░░░░░░` **43.26%** | 5,200 of 12,021 |
+| **Code bytes** | `██░░░░░░░░░░░░░░░░░░░░░░░` **8.05%** | 259,400 of 3,222,044 |
+| **Functions** | `███████████▏░░░░░░░░░░░░░` **44.53%** | 5,334 of 11,978 |
 
 ### By function class
 
 | Class | Functions | Bytes |
 |---|---|---|
-| A. Leaves (no stack, calls or FPU) | `████████████▏░░` 80.9% (2,256/2,789) | `██████▍░░░░░░░░` 42.9% |
+| A. Leaves (no stack, calls or FPU) | `████████████▊░░` 85.0% (2,346/2,759) | `███████▌░░░░░░░` 50.7% |
 | B. Leaves with FPU/VFPU | `███▊░░░░░░░░░░░` 25.7% (18/70) | `▎░░░░░░░░░░░░░░` 2.4% |
-| C. Small (≤ 0x80) with calls | `█████████▌░░░░░` 63.4% (2,674/4,218) | `███████▋░░░░░░░` 51.4% |
-| D. Medium (≤ 0x200) | `█░░░░░░░░░░░░░░` 7.2% (252/3,479) | `▋░░░░░░░░░░░░░░` 4.9% |
+| C. Small (≤ 0x80) with calls | `█████████▌░░░░░` 63.6% (2,674/4,203) | `███████▋░░░░░░░` 51.4% |
+| D. Medium (≤ 0x200) | `█▎░░░░░░░░░░░░░` 8.5% (296/3,481) | `▊░░░░░░░░░░░░░░` 5.6% |
 | E. Large (> 0x200) | `░░░░░░░░░░░░░░░` 0.0% (0/1,465) | `░░░░░░░░░░░░░░░` 0.0% |
 
 ### [Roadmap](ROADMAP.md) phases
@@ -32,10 +32,10 @@ _Updated 2026-12-13 with `tools/progress.py --readme`. Counts game code only (GC
 | Phase | Status |
 |---|---|
 | 0. Infrastructure (git, function map, progress, C++, shared headers) | ✅ done |
-| 1. Leaves (class A) | 🔄 in progress (80.9% of functions, 42.9% of bytes) |
-| 2. Small functions with calls (classes B and C) | 🔄 in progress (62.8% of functions, 49.0% of bytes) |
+| 1. Leaves (class A) | 🔄 in progress (85.0% of functions, 50.7% of bytes) |
+| 2. Small functions with calls (classes B and C) | 🔄 in progress (63.0% of functions, 49.1% of bytes) |
 | 3. Known libraries (TinyXML, GameSpy) | ⏳ not started |
-| 4. Medium and large functions (classes D and E) | 🔄 in progress (5.1% of functions, 1.6% of bytes) |
+| 4. Medium and large functions (classes D and E) | 🔄 in progress (6.0% of functions, 1.8% of bytes) |
 | 5. Overlays (166) | ⏳ not started |
 | 6. Byte-identical EBOOT rebuild | ⏳ not started |
 <!-- progresso:fim -->
