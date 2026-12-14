@@ -3,6 +3,7 @@
 
   tools/draft.py func_08A32C24          print the draft
   tools/draft.py func_08A32C24 --write  also write it to src/ (only over the addfunc.py stub)
+  tools/draft.py func_X --valid         m2c --valid-syntax + m2c_macros.h: compiles as is (bulk tries)
   tools/draft.py func_X --cpp           write src/func_X.cpp (C++ TU; see triage.py `cpp`)
 
 Before m2c reads asm/<func>.s (written by tools/addfunc.py), `lui`/`addiu`/load/store pairs
@@ -149,7 +150,10 @@ def context():
                                              if f.endswith(".h") and f not in ("types.h", "globals.h"))
     out = []
     for f in order:
-        for l in open(os.path.join(inc, f), encoding="utf-8"):
+        text = open(os.path.join(inc, f), encoding="utf-8").read()
+        if re.search(r"^\s*(class|struct \w+ *:|template)\b", text, re.M) or f == "m2c_macros.h":
+            continue  # C++ headers (stats.h, task.h) make m2c's C parser fail
+        for l in text.splitlines(True):
             if not l.lstrip().startswith("#"):
                 out.append(l)
     path = os.path.join(ROOT, "build", "m2c_ctx.h")
@@ -158,8 +162,9 @@ def context():
     return path
 
 
-def run_m2c(asm_path, ctx):
-    cmd = [sys.executable, M2C, "-t", "mips-gcc-c", "--globals", "none", asm_path]
+def run_m2c(asm_path, ctx, valid=False):
+    cmd = ([sys.executable, M2C, "-t", "mips-gcc-c", "--globals", "used" if valid else "none"]
+           + (["--valid-syntax"] if valid else []) + [asm_path])
     for c in ([ctx], []):  # headers with C++ (task.h) may not parse: retry without context
         r = subprocess.run(cmd[:-1] + (["--context", c[0]] if c else []) + [cmd[-1]],
                            capture_output=True, text=True)
@@ -173,6 +178,8 @@ def main():
     ap.add_argument("name")
     ap.add_argument("--write", action="store_true")
     ap.add_argument("--cpp", action="store_true")
+    ap.add_argument("--valid", action="store_true",
+                    help="m2c --valid-syntax + include/m2c_macros.h: compiles without edits (for bulk tries)")
     args = ap.parse_args()
     name = args.name if args.name.startswith("func_") else "func_%08X" % int(args.name, 16)
     asm = os.path.join(ROOT, "asm", name + ".s")
@@ -181,9 +188,13 @@ def main():
     tmp = os.path.join(ROOT, "build", name + ".m2c.s")
     eb = Eboot(load_config()["EBOOT"])
     open(tmp, "w", encoding="utf-8").write(jumptables(symbolize(open(asm, encoding="utf-8").read()), eb))
-    body = run_m2c(tmp, context())
-    src = (f'#include "globals.h"\n\n// m2c draft: fix types, then tools/check.py {name}\n'
-           + body)
+    body = run_m2c(tmp, context(), args.valid)
+    if args.valid:  # keep m2c's extern only for globals that globals.h does not declare yet
+        known = set(re.findall(r"\bD_[0-9A-F]{8}\b", open(os.path.join(ROOT, "include", "globals.h")).read()))
+        body = "\n".join(l for l in body.split("\n")
+                         if not (l.startswith("extern ") and set(re.findall(r"\bD_[0-9A-F]{8}\b", l)) & known))
+    head = '#include "globals.h"\n' + ('#include "m2c_macros.h"\n' if args.valid else '')
+    src = head + f'\n// m2c draft: fix types, then tools/check.py {name}\n' + body
     if args.cpp:
         src = f'extern "C" {{\n#include "globals.h"\n}}\n\n' + body
     print(src)

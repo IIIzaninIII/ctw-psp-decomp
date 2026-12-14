@@ -223,11 +223,21 @@ def scan(eb_path=None):
         if len(tab) < 2 or max(tab) - min(tab) > 0x8000:
             continue
         lo, hi = min(tab), max(tab)
-        k = bisect.bisect_left(certos_ord, lo) - 1
-        dono = certos_ord[k] if k >= 0 else base
-        if any((w >> 26) == 0 and (w & 0x3F) == 0x08 and ((w >> 21) & 0x1F) != 31
-               for w in words[(dono - base) // 4:(lo - base) // 4]):
+        if despacha(words, base, certos_ord, lo):
             switches.append((lo, hi))
+            continue
+        # A table read as one run may start with pointers that are not cases (the
+        # dispatcher's own address, a neighbouring callback): try the run from each later
+        # entry. Accept only if those cases have no `jr $ra` among them (a switch has one
+        # epilogue; a callback table spans several functions).
+        st = sorted(tab)
+        for i in range(1, len(st) - 1):
+            if (despacha(words, base, certos_ord, st[i])
+                    and not any(w == 0x03E00008 for w in words[(st[i] - base) // 4:(hi - base) // 4])):
+                switches.append((st[i], hi))
+                certos |= set(st[:i])
+                inicios |= set(st[:i])
+                break
         else:
             certos |= set(tab)
             inicios |= set(tab)
@@ -258,6 +268,14 @@ def scan(eb_path=None):
             cls = "L"
         funcs.append(Func(a, 4 * (i1 - i0), cls, calls, stack, fpu, vfpu))
     return funcs
+
+
+def despacha(words, base, certos_ord, lo):
+    """True if a `jr $reg` (not $ra) lies between the certain start before lo and lo."""
+    k = bisect.bisect_left(certos_ord, lo) - 1
+    dono = certos_ord[k] if k >= 0 else base
+    return any((w >> 26) == 0 and (w & 0x3F) == 0x08 and ((w >> 21) & 0x1F) != 31
+               for w in words[(dono - base) // 4:(lo - base) // 4])
 
 
 def by_addr(funcs):
