@@ -163,7 +163,12 @@ def context():
 
 
 def run_m2c(asm_path, ctx, valid=False):
-    cmd = ([sys.executable, M2C, "-t", "mips-gcc-c", "--globals", "used" if valid else "none"]
+    # PSP calls pass arguments 5-8 in $t0-$t3 (EABI-style): m2c's mipsee target knows that
+    # calling convention but names those registers $a4-$a7.
+    text = open(asm_path, encoding="utf-8").read()
+    text = re.sub(r"\$t([0-3])\b", lambda m: "$a%d" % (4 + int(m.group(1))), text)
+    open(asm_path, "w", encoding="utf-8").write(text)
+    cmd = ([sys.executable, M2C, "-t", "mipsee-gcc-c", "--globals", "used" if valid else "none"]
            + (["--valid-syntax"] if valid else []) + [asm_path])
     for c in ([ctx], []):  # headers with C++ (task.h) may not parse: retry without context
         r = subprocess.run(cmd[:-1] + (["--context", c[0]] if c else []) + [cmd[-1]],
