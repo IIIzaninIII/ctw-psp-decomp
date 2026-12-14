@@ -273,6 +273,14 @@ Status (2026-12-13): class C at 62.3% (2,627/4,218), class B at 25.7% (18/70).
     0x10 short. Not the optimisation level (-O0..-O3 tried). Next ideas: a C-only formulation
     for the permuter (the prologue is the scheduled, C-like one), and the SN `-X` controls
     (the `--help` reader hangs under WSL; needs the documentation).
+    Follow-up: in plain C the same shape reaches **78.6%** and the permuter can work on it:
+    `typedef struct { s32 v; } W; typedef struct { W a, b, c; } V3;` with
+    `zero(V3* r)` (three stores) and `cpw(W* d, const W* s) { const s32* q = &s->v; d->v = *q; }`;
+    body: `V3 t; W* a; V3 z; V3 spare; u16 id; a = &z.a; zero(&z); cpw(&t.a, a); id = p->id;
+    cpw(&t.b, &z.b); cpw(&t.c, &z.c); t = t; func_0884D028(..., id, ..., t, 0);` (`spare` gives
+    the frame; `t = t` and `a` came from 30 minutes of permuter, best score 90). What is left:
+    the target loads the second word before storing the first (a pipelined copy); loop copies
+    did not reproduce it.
 
 ## Next steps
 
