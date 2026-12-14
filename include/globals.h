@@ -704,6 +704,8 @@ extern u8 D_08BF4868[];
 typedef struct {
     u8 pad0[0xC];
     u8 f_C;                 // 0xC
+    u8 pad1[0x13];
+    s32 f_20;               // 0x20
 } G_08BF4888;
 extern G_08BF4888 D_08BF4888;
 
