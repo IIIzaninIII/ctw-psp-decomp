@@ -84,6 +84,7 @@ extern u8 D_08B3E800[];
 extern u8 D_08B3E808[];
 extern u8 D_08B3E850[];
 extern u8 D_08B3E8A8[];
+extern u8 D_08B3EB08[];
 extern u8 D_08B3EBB8[];
 extern long long D_08B3ED98;
 extern u8 D_08B3F560[];
@@ -219,6 +220,8 @@ extern G_08B58F20 D_08B58F20;
 
 extern s32 D_08B58F38;
 extern u32 D_08B58F88;
+extern u8 D_08B58F94;
+extern u8 D_08B58F95[];
 extern u8 D_08B58FA6;
 extern s32 D_08B58FB4;
 // 0x08B58FBC
@@ -372,6 +375,7 @@ extern u8 D_08B74E28[];
 extern u8 D_08B74ED0[];
 extern u8 D_08B75240[];
 extern u8 D_08B759D0[];
+extern u8 D_08B760B4[];
 extern u8 D_08B76434[];
 extern u8 D_08B7657C[];
 extern u8 D_08B766C4[];
