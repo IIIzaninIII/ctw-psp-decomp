@@ -811,7 +811,8 @@ typedef struct {
     u8 f_BCC;               // 0xBCC
     u8 pad9[0x9];
     u8 f_BD6;               // 0xBD6
-    u8 pad10[0x2];
+    u8 f_BD7;               // 0xBD7
+    u8 pad10[0x1];
     u8 f_BD9;               // 0xBD9
 } G_08C11258;
 extern G_08C11258 D_08C11258;
