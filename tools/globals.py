@@ -22,7 +22,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, "tools"))
 import mkstruct  # noqa: E402
 
-TAM = {"s8": 1, "u8": 1, "s16": 2, "u16": 2, "s32": 4, "u32": 4, "f32": 4}
+TAM = {"s8": 1, "u8": 1, "s16": 2, "u16": 2, "s32": 4, "u32": 4, "f32": 4, "s64": 8, "u64": 8}
 RE_TYPEDEF = re.compile(r"typedef struct(?:\s+\w+)?\s*\{(.*?)\}\s*(\w+)\s*;[ \t]*\n?", re.S)
 RE_EXTERN = re.compile(r"^extern\s+([\w\s\*]+?)\s*\b(D_[0-9A-F]{8})\s*(\[\])?\s*;[ \t]*\n", re.M)
 RE_FIELD = re.compile(r"([\w\*]+(?:\s*\*)?)\s+(\w+)\s*(?:\[(0x[0-9A-Fa-f]+|\d+)\])?\s*;")

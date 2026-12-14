@@ -10,7 +10,7 @@ Avisa se dois campos se sobrepõem ou se um campo está desalinhado.
 import re
 import sys
 
-TAM = {"s8": 1, "u8": 1, "s16": 2, "u16": 2, "s32": 4, "u32": 4, "f32": 4}
+TAM = {"s8": 1, "u8": 1, "s16": 2, "u16": 2, "s32": 4, "u32": 4, "f32": 4, "s64": 8, "u64": 8}
 
 
 def tamanho(tipo):
