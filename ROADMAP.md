@@ -255,6 +255,24 @@ Status (2026-12-13): class C at 62.3% (2,627/4,218), class B at 25.7% (18/70).
     Skipped (known stuck patterns): struct by value (`0884D82C`, `088A0540`), `Fx` fixed-point
     (`088418E4`, `0889F0B4`), pool `new` in a loop (`08898DA0`), static initializer
     (`088D359C`), tail branches out of the function (m2c cannot parse them).
+22. Struct-by-value investigation (not solved yet). Scale: 1,189 unmatched functions (1.2 MB,
+    ~40% of what is left) contain a stack value read back through its own address
+    (`addiu rX, sp, N; lw rY, (rX)`). The small cases show what it is: a **20.12 fixed-point
+    class** (`func_08857E14` is the 64-bit multiply, `>> 12` follows) whose objects are passed
+    by value; the 3-word struct of `0881E470` is most likely a vector of three of them.
+    Established: SN returns such a class through a hidden pointer (after `this`) and passes it
+    by value through memory only when it has a user-written copy constructor; a `b` to the next
+    instruction is a `return` jumping to the single exit (seen in matched `088EF7B8`).
+    Best so far: `0881E470` at 71.4% with the right frame (`struct W { s32 v; W() : v(0) {}
+    W(const W& o) { const s32* q = &o.v; v = *q; } }; struct V3 { W a, b, c; };`,
+    `static inline V3 zero() { V3 r; return r; }`, body `u16 id = p->id; V3 z = zero();
+    func_0884D028(..., id, ..., z, 0);`); only the order of the `id` load and the copy's
+    registers differ. A sweep of 432 combinations (copy-constructor form, zero form, id
+    type/position, parameter type) stays at 71.4%. `0899EA28` (`k * Fx(0xB33)`) reaches 28.6%:
+    the temporary is built in memory but its address is folded into the load and the frame is
+    0x10 short. Not the optimisation level (-O0..-O3 tried). Next ideas: a C-only formulation
+    for the permuter (the prologue is the scheduled, C-like one), and the SN `-X` controls
+    (the `--help` reader hangs under WSL; needs the documentation).
 
 ## Next steps
 
