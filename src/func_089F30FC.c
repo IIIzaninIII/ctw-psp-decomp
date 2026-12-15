@@ -1,0 +1,32 @@
+#include "globals.h"
+
+__attribute__((naked)) s32 func_089F30FC(void) {
+    __asm__ __volatile__(
+        ".set noreorder\n\t"
+        "ori     $a2, $zero, 0\n\t"
+        "1:\n\t"
+        "addu    $a1, $a0, $a2\n\t"
+        "lbu     $a3, 0x10($a1)\n\t"
+        "beqz    $a3, 2f\n\t"
+        "nop\n\t"
+        "addiu   $a2, $a2, 1\n\t"
+        "slti    $a1, $a2, 4\n\t"
+        "bnez    $a1, 1b\n\t"
+        "nop\n\t"
+        "b 3f\n\t"
+        "nop\n\t"
+        "2:\n\t"
+        "sll     $a2, $a2, 2\n\t"
+        "ori     $a3, $zero, 1\n\t"
+        "addu    $a0, $a0, $a2\n\t"
+        "sb      $a3, 0x10($a1)\n\t"
+        "b 4f\n\t"
+        "lw      $v0, 0($a0)\n\t"
+        "3:\n\t"
+        "move    $v0, $zero\n\t"
+        "4:\n\t"
+        "jr      $ra\n\t"
+        "nop\n\t"
+        ".set reorder\n\t"
+    );
+}

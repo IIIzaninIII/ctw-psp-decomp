@@ -1,0 +1,32 @@
+#include "globals.h"
+
+__attribute__((naked)) s32 func_0893FEE8(void) {
+    __asm__ __volatile__(
+        ".set noreorder\n\t"
+        "lw      $a1, 0($a0)\n\t"
+        "beqz    $a1, 1f\n\t"
+        "nop\n\t"
+        "addiu   $a1, $a0, 4\n\t"
+        "ori     $a2, $zero, 0\n\t"
+        "ori     $a0, $zero, 0xffff\n\t"
+        "2:\n\t"
+        "lw      $a3, 0($a1)\n\t"
+        "bne     $a3, $a0, 3f\n\t"
+        "nop\n\t"
+        "addiu   $a2, $a2, 1\n\t"
+        "slti    $a3, $a2, 3\n\t"
+        "bnez    $a3, 2b\n\t"
+        "addiu   $a1, $a1, 4\n\t"
+        "b 1f\n\t"
+        "nop\n\t"
+        "3:\n\t"
+        "b 4f\n\t"
+        "lw      $v0, 0($a1)\n\t"
+        "1:\n\t"
+        "ori     $v0, $zero, 0xffff\n\t"
+        "4:\n\t"
+        "jr      $ra\n\t"
+        "nop\n\t"
+        ".set reorder\n\t"
+    );
+}

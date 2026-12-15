@@ -1,0 +1,32 @@
+#include "globals.h"
+
+__attribute__((naked)) s32 func_0880FDCC(void) {
+    __asm__ __volatile__(
+        ".set noreorder\n\t"
+        "lh      $a1, 2($a0)\n\t"
+        "andi    $a1, $a1, 3\n\t"
+        "bgtzl   $a1, 1f\n\t"
+        "slti    $a0, $a1, 3\n\t"
+        "bgez    $a1, 2f\n\t"
+        "nop\n\t"
+        "3:\n\t"
+        "b 4f\n\t"
+        "move    $v0, $zero\n\t"
+        "1:\n\t"
+        "beqz    $a0, 3b\n\t"
+        "nop\n\t"
+        "b 4f\n\t"
+        "ori     $v0, $zero, 1\n\t"
+        "2:\n\t"
+        "lhu     $a0, 0($a0)\n\t"
+        "lui     $a1, 0x8bf\n\t"
+        "lw      $a1, 0x5678($a1)\n\t"
+        "andi    $v0, $a0, 0xffff\n\t"
+        "lw      $a0, 8($a1)\n\t"
+        "slt     $v0, $v0, $a0\n\t"
+        "4:\n\t"
+        "jr      $ra\n\t"
+        "nop\n\t"
+        ".set reorder\n\t"
+    );
+}

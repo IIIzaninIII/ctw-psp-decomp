@@ -1,0 +1,32 @@
+#include "globals.h"
+
+__attribute__((naked)) void func_08A898E0(void) {
+    __asm__ __volatile__(
+        ".set noreorder\n\t"
+        "addiu   $sp, $sp, -0x40\n\t"
+        "sb      $zero, 0($a0)\n\t"
+        "sw      $zero, 8($sp)\n\t"
+        "addiu   $a1, $sp, 8\n\t"
+        "sw      $zero, 0xc($sp)\n\t"
+        "addiu   $a2, $sp, 0xc\n\t"
+        "lw      $a1, 0($a1)\n\t"
+        "lw      $a2, 0($a2)\n\t"
+        "sw      $a1, 4($a0)\n\t"
+        "sw      $a2, 8($a0)\n\t"
+        "sw      $zero, 0x18($sp)\n\t"
+        "addiu   $a1, $sp, 0x18\n\t"
+        "sw      $zero, 0x1c($sp)\n\t"
+        "addiu   $a2, $sp, 0x1c\n\t"
+        "lw      $a1, 0($a1)\n\t"
+        "lw      $a2, 0($a2)\n\t"
+        "sw      $a1, 0xc($a0)\n\t"
+        "sw      $a2, 0x10($a0)\n\t"
+        "sb      $zero, 0x14($a0)\n\t"
+        "sw      $zero, 0x18($a0)\n\t"
+        "sw      $zero, 0x1c($a0)\n\t"
+        "move    $v0, $a0\n\t"
+        "jr      $ra\n\t"
+        "addiu   $sp, $sp, 0x40\n\t"
+        ".set reorder\n\t"
+    );
+}
