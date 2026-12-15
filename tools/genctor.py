@@ -122,6 +122,8 @@ class Gen:
             return f"D_{a:08X}"
         if k == "field":
             return f"self->f_{v.a[0]:X}"
+        if k == "expr":
+            return v.a[0]
         if k == "selfaddr":
             self.embedded.add(v.a[0])
             return f"self->f_{v.a[0]:X}"
@@ -167,6 +169,14 @@ class Gen:
         for op, ops in seq:
             self.step(op, ops)
 
+    def vexpr(self, v):
+        if v.kind in ("dead", "hi", "nullslot", "refs", "rmw"):
+            raise Unsupported("expr of " + v.kind)
+        return self.expr(v)
+
+    def binop(self, sym, a, b):
+        return Val("expr", f"({self.vexpr(a)} {sym} {self.vexpr(b)})")
+
     def setr(self, reg, v):
         if reg == "$zero":
             return
@@ -206,7 +216,11 @@ class Gen:
             if op == "addiu" and src.kind == "refs":
                 self.setr(ops[0], Val("refs", src.a[0], src.a[1] + c))
                 return
-            raise Unsupported(f"{op} {src}")
+            if src.kind in ("dead", "hi", "nullslot", "refs", "rmw"):
+                raise Unsupported(f"{op} {src}")
+            sym = "+" if op == "addiu" else "|"
+            self.setr(ops[0], Val("expr", f"({self.expr(src)} {sym} {self.cexpr(c) if op == 'ori' else c})"))
+            return
         if op in ("and", "or"):
             a, b = self.get(ops[1]), self.get(ops[2])
             if a.kind == "const" and b.kind != "const":
@@ -214,7 +228,45 @@ class Gen:
             if a.kind == "field" and b.kind == "const":
                 self.setr(ops[0], Val("rmw", a.a[0], a.a[1], "&" if op == "and" else "|", b.a[0]))
                 return
-            raise Unsupported(op)
+            self.setr(ops[0], self.binop("&" if op == "and" else "|", a, b))
+            return
+        if op in ("addu", "subu", "xor", "slt", "sltu", "nor", "sllv", "srlv", "srav"):
+            a, b = self.get(ops[1]), self.get(ops[2])
+            sym = {"addu": "+", "subu": "-", "xor": "^", "slt": "<", "sltu": "<", "nor": "|",
+                   "sllv": "<<", "srlv": ">>", "srav": ">>"}[op]
+            if op == "sltu":
+                self.setr(ops[0], Val("expr", f"((u32){self.vexpr(a)} < (u32){self.vexpr(b)})"))
+            elif op == "nor":
+                self.setr(ops[0], Val("expr", f"~({self.vexpr(a)} | {self.vexpr(b)})"))
+            elif op == "srlv":
+                self.setr(ops[0], Val("expr", f"((u32){self.vexpr(a)} >> {self.vexpr(b)})"))
+            else:
+                self.setr(ops[0], self.binop(sym, a, b))
+            return
+        if op in ("andi", "xori", "slti", "sltiu"):
+            a = self.get(ops[1])
+            c = num(ops[2])
+            if op == "andi":
+                self.setr(ops[0], Val("expr", f"({self.vexpr(a)} & 0x{c:X})"))
+            elif op == "xori":
+                self.setr(ops[0], Val("expr", f"({self.vexpr(a)} ^ 0x{c:X})"))
+            elif op == "slti":
+                self.setr(ops[0], Val("expr", f"({self.vexpr(a)} < {c})"))
+            else:
+                self.setr(ops[0], Val("expr", f"((u32){self.vexpr(a)} < {c}U)"))
+            return
+        if op in ("sll", "srl", "sra"):
+            a = self.get(ops[1])
+            c = num(ops[2])
+            if op == "srl":
+                self.setr(ops[0], Val("expr", f"((u32){self.vexpr(a)} >> {c})"))
+            else:
+                self.setr(ops[0], Val("expr", f"({self.vexpr(a)} {'<<' if op == 'sll' else '>>'} {c})"))
+            return
+        if op in ("seb", "seh"):
+            a = self.get(ops[1])
+            self.setr(ops[0], Val("expr", f"(({'s8' if op == 'seb' else 's16'}){self.vexpr(a)})"))
+            return
         if op in SIZES and op.startswith("l"):
             off, base = mem(ops[1])
             b = self.get(base)
@@ -242,7 +294,10 @@ class Gen:
                 self.stmts.append(("refinc", fo))
                 return
             if b.kind == "hi":
-                raise Unsupported("store to global")
+                ga = (b.a[0] + off) & 0xFFFFFFFF
+                self.syms[ga] = CTYPE[size]
+                self.stmts.append(("gstore", ga, v))
+                return
             if b.kind != "self":
                 raise Unsupported(f"store to {b}")
             if v.kind == "nullslot":
@@ -344,6 +399,8 @@ class Gen:
                 out.append(f"self->f_{s[1]:X} {s[2]}= {self.cexpr(c)};")
             elif s[0] == "store":
                 out.append(f"self->f_{s[1]:X} = {self.argexpr(s[2])};")
+            elif s[0] == "gstore":
+                out.append(f"D_{s[1]:08X} = {self.argexpr(s[2])};")
             elif s[0] == "call":
                 t, args, k = s[1], s[2], s[3]
                 a = ", ".join(self.argexpr(x) for x in args)
@@ -375,6 +432,7 @@ class Gen:
         return f"0x{c:X}"
 
     def source(self, mid=False, localcopy=False, collapse=True, swap=False):
+        retexpr = self.expr(self.ret) if self.ret not in (None, "self") else None
         b = self.build(mid, localcopy, collapse, swap)
         if b is None:
             return None
@@ -442,7 +500,7 @@ class Gen:
                 params.append(f"{t} arg{i}")
             else:
                 params.append(f"s32 arg{i}")
-        rett = f"{S}*" if self.ret == "self" else "void"
+        rett = f"{S}*" if self.ret == "self" else ("s32" if self.ret is not None else "void")
         lines.append(f"{rett} {name}({', '.join(params)}) {{")
         for k in sorted(self.used_calls):
             lines.append(f"    s32 r{k};")
@@ -456,6 +514,8 @@ class Gen:
             lines.append("    " + l)
         if self.ret == "self":
             lines.append("    return self;")
+        elif retexpr is not None:
+            lines.append(f"    return {retexpr};")
         lines.append("}")
         return "\n".join(lines) + "\n"
 
@@ -469,8 +529,8 @@ def analyse(name, addr):
     v0 = g.r.get("$v0")
     if v0 is not None and v0.kind == "self":
         g.ret = "self"
-    elif v0 is not None and v0.kind not in ("dead",):
-        raise Unsupported("returns " + v0.kind)
+    elif v0 is not None and v0.kind not in ("dead", "hi", "nullslot", "refs", "rmw", "arg"):
+        g.ret = v0
     if not g.stmts:
         raise Unsupported("empty")
     return g
