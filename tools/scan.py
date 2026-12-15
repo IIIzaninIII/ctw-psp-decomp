@@ -226,6 +226,24 @@ def scan(eb_path=None):
         if despacha(words, base, certos_ord, lo):
             switches.append((lo, hi))
             continue
+        # The dispatch can also sit among the cases (a case placed before it, e.g. a
+        # shared "return 1" block): a `jr $reg` inside [lo, hi] with no `jr $ra` there.
+        if despacha_dentro(words, base, lo, hi):
+            switches.append((lo, hi))
+            continue
+        # Two switch tables laid back to back read as one run: peel off the longest
+        # leading part (in table order) that is a switch of the dispatch-inside kind.
+        corte = max((i for i in range(2, len(tab))
+                     if despacha_dentro(words, base, min(tab[:i]), max(tab[:i]))), default=0)
+        if corte:
+            switches.append((min(tab[:corte]), max(tab[:corte])))
+            tab = tab[corte:]
+            if len(tab) < 2:
+                continue
+            lo, hi = min(tab), max(tab)
+            if despacha(words, base, certos_ord, lo) or despacha_dentro(words, base, lo, hi):
+                switches.append((lo, hi))
+                continue
         # A table read as one run may start with pointers that are not cases (the
         # dispatcher's own address, a neighbouring callback): try the run from each later
         # entry. Accept only if those cases have no `jr $ra` among them (a switch has one
@@ -268,6 +286,15 @@ def scan(eb_path=None):
             cls = "L"
         funcs.append(Func(a, 4 * (i1 - i0), cls, calls, stack, fpu, vfpu))
     return funcs
+
+
+def despacha_dentro(words, base, lo, hi):
+    """True if [lo, hi] holds a `jr $reg` (not $ra) and no `jr $ra`: a switch whose
+    dispatch lies between its cases, not a table of callbacks (each ends in jr $ra)."""
+    trecho = words[(lo - base) // 4:(hi - base) // 4 + 1]
+    jr_reg = any((w >> 26) == 0 and (w & 0x3F) == 0x08 and ((w >> 21) & 0x1F) != 31
+                 for w in trecho)
+    return jr_reg and 0x03E00008 not in trecho
 
 
 def despacha(words, base, certos_ord, lo):
